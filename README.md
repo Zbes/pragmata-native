@@ -16,7 +16,6 @@ snapshot and patch.
 | APK | [`PRAGMATA-Native-0.1.2-native-arm64.apk`](https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk) |
 | Size | 31,643,847 bytes |
 | SHA-256 | `24fe7e1d81ade46b3dfeeb3d1012a5e36257ed5571506f47c425389ad700658a` |
-| Source snapshot | [`PRAGMATA-Native-0.1.2-native-source.zip`](https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-source.zip) |
 | Package | `dev.bananative.android.pragmata.lab` (label **PRAGMATA Native**) |
 | Version | `0.1.2-native` (versionCode 3) |
 | ABI / Android | `arm64-v8a` only · Android 13+ (minSdk 33, targetSdk 35) |
@@ -49,7 +48,5 @@ compute mesh emulation; see `android/NOTICE.md` in the source snapshot). The MIT
 their MIT license (`LICENSE`).
 
 - Source baseline: <https://github.com/KintsugiVK/pragmata-android-lab> @ `9cdb99244787d919b218b8ffdb1dc5939e2636f7`
-- Source snapshot for this release: `PRAGMATA-Native-0.1.2-native-source.zip` (modified tree +
-  `pragmata-native-0.1.2.patch` + `PRAGMATA-NATIVE-BUILD.md` + `SOURCE-MANIFEST.sha256`)
 - Credits: seedds / nxnative, Banana Native, KintsugiVK / PRAGMATA Android Lab, EddizEge /
   AnkaNative, Eden / LSFG, Ryujinx contributors and the projects listed in `android/NOTICE.md`.
