@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native">
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.3-native">
     <img alt="Latest Release" src="https://img.shields.io/github/v/release/huseyinzol07/pragmata-native?include_prereleases&style=for-the-badge&label=RELEASE">
   </a>
   <img alt="Platform" src="https://img.shields.io/badge/PLATFORM-ANDROID%2013+-3ddc84?style=for-the-badge&logo=android&logoColor=white">
@@ -14,12 +14,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk">
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.3-native/PRAGMATA-Native-0.1.3-native-arm64.apk">
     <img alt="Download APK" src="https://img.shields.io/badge/📦%20DOWNLOAD-APK-4c8eda?style=for-the-badge&logo=android&logoColor=white" height="48">
   </a>
 </p>
 
-> **⚠️ Experimental project:** An Android/Vulkan laboratory build for PRAGMATA. Primarily targeted at Snapdragon 8 Elite (SM8750 / Adreno 830).
+> **⚠️ Experimental project:** An Android/Vulkan laboratory build for PRAGMATA. Primarily targeted at Snapdragon 8 Elite (SM8750 / Adreno 830), but the default frame generation runs on any Vulkan phone.
 
 ## ✨ Highlights
 
@@ -27,6 +27,7 @@
 - 📱 New **PRAGMATA Native** app icon and launcher design
 - 🔧 Native on-device packer
 - ⚡ Lossless Scaling frame generation — **LSFG**
+- 🚀 **60 fps by default** — Native FG ×2 frame generation paces a light 30 fps base into a clean 60 fps output, without lowering render resolution
 - 🧩 Native Vulkan frame and shader system
 - 🧠 Common-host architecture
 - 🖥️ PRAGMATA / RE Engine-oriented DRS and graphics tooling
@@ -37,24 +38,24 @@
 |---|---|
 | 📱 Application | PRAGMATA Native |
 | 🏷️ Package | `dev.bananative.android.pragmata.lab` |
-| 🔢 Version | `0.1.2-native` (versionCode 3) |
+| 🔢 Version | `0.1.3-native` (versionCode 4) |
 | 🧩 Architecture | `arm64-v8a` |
 | 🤖 Android | 13+ (API 33+) |
 | 🎯 Target SDK | API 35 |
-| 📏 Size | 31,643,847 bytes |
+| 📏 Size | 31,660,231 bytes |
 | 🎮 Profile | PRAGMATA — `0400C76024710000` |
 
 ### 🔐 SHA-256
 
 ```text
-24fe7e1d81ade46b3dfeeb3d1012a5e36257ed5571506f47c425389ad700658a
+3f9d9c0124f79caa497fc5f0cf21223e9cba5d8b258322b959574158d4a7c297
 ```
 
 ## 📲 Installation
 
 ### On a phone
 
-1. Download the APK from the [Release page](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native).
+1. Download the APK from the [Release page](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.3-native).
 2. Allow installation from unknown apps.
 3. Open the APK and install it.
 4. Add your own game dump and prepare it inside the application.
@@ -62,7 +63,7 @@
 ### With ADB
 
 ```sh
-adb install -r PRAGMATA-Native-0.1.2-native-arm64.apk
+adb install -r PRAGMATA-Native-0.1.3-native-arm64.apk
 ```
 
 ## 🧪 Target hardware
@@ -94,13 +95,13 @@ Source and technical documentation:
 
 - [PRAGMATA Android Lab](https://github.com/KintsugiVK/pragmata-android-lab)
 - [nxnative](https://github.com/seedds/nxnative)
-- [Release and APK download page](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native)
+- [Release and APK download page](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.3-native)
 
 ## 📥 Download
 
 <p align="center">
-  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk">
-    <b>⬇️ Download PRAGMATA Native 0.1.2-native APK</b>
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.3-native/PRAGMATA-Native-0.1.3-native-arm64.apk">
+    <b>⬇️ Download PRAGMATA Native 0.1.3-native APK</b>
   </a>
   <br><br>
   <b>31.6 MB • Android 13+ • arm64-v8a</b>
