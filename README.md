@@ -1,52 +1,107 @@
-# PRAGMATA Native — Android APK releases
+<p align="center">
+  <h1 align="center">PRAGMATA Native for Android</h1>
+  <p align="center"><b>Deneysel Android / Vulkan / PRAGMATA lab build’i</b></p>
+</p>
 
-Experimental Android APK builds of **PRAGMATA Native**, a PRAGMATA-focused fork of
-[PRAGMATA Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) (itself a fork of
-[nxnative](https://github.com/seedds/nxnative) / Banana Native).
+<p align="center">
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native">
+    <img alt="Latest Release" src="https://img.shields.io/github/v/release/huseyinzol07/pragmata-native?include_prereleases&style=for-the-badge&label=SÜRÜM">
+  </a>
+  <img alt="Platform" src="https://img.shields.io/badge/PLATFORM-ANDROID%2013+-3ddc84?style=for-the-badge&logo=android&logoColor=white">
+  <img alt="Architecture" src="https://img.shields.io/badge/ABI-arm64--v8a-e65100?style=for-the-badge">
+  <img alt="GPU" src="https://img.shields.io/badge/GPU-Adreno%20830-red?style=for-the-badge">
+</p>
 
-This repository hosts ready-to-install APK releases. The source baseline lives at
-[KintsugiVK/pragmata-android-lab](https://github.com/KintsugiVK/pragmata-android-lab), commit
-`9cdb99244787d919b218b8ffdb1dc5939e2636f7`; every release includes its corresponding source
-snapshot and patch.
+<p align="center">
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk">
+    <img alt="APK İndir" src="https://img.shields.io/badge/📦%20APK-İNDİR-4c8eda?style=for-the-badge&logo=android&logoColor=white" height="48">
+  </a>
+</p>
 
-## Latest release — v0.1.2-native
+> **⚠️ Deneysel proje:** PRAGMATA için Android/Vulkan lab çalışmasıdır. Özellikle Snapdragon 8 Elite (SM8750 / Adreno 830) hedeflenmiştir.
 
-| | |
+## ✨ Öne çıkanlar
+
+- 🎮 **Tek PRAGMATA profilinin** APK içinde bulunması
+- 📱 Yeni **PRAGMATA Native** ikon ve launcher tasarımı
+- 🔧 Native on-device packer
+- ⚡ Lossless Scaling frame generation — **LSFG**
+- 🧩 Native Vulkan frame / shader sistemi
+- 🧠 Common host mimarisi
+- 🖥️ PRAGMATA / RE Engine odaklı DRS ve grafik araçları
+
+## 📦 Son sürüm
+
+| Özellik | Bilgi |
 |---|---|
-| APK | [`PRAGMATA-Native-0.1.2-native-arm64.apk`](https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk) |
-| Size | 31,643,847 bytes |
-| SHA-256 | `24fe7e1d81ade46b3dfeeb3d1012a5e36257ed5571506f47c425389ad700658a` |
-| Package | `dev.bananative.android.pragmata.lab` (label **PRAGMATA Native**) |
-| Version | `0.1.2-native` (versionCode 3) |
-| ABI / Android | `arm64-v8a` only · Android 13+ (minSdk 33, targetSdk 35) |
-| Game profile | PRAGMATA (`0400C76024710000`) only |
-| Signing certificate SHA-256 | `fa1812c979ce01d3e95721cb72b941e591db5ae1cae9f5eacd177897eb456d9a` (`CN=PRAGMATA Lab Local Build`) |
+| 📱 Uygulama | PRAGMATA Native |
+| 🏷️ Paket | `dev.bananative.android.pragmata.lab` |
+| 🔢 Sürüm | `0.1.2-native` (versionCode 3) |
+| 🧩 Mimari | `arm64-v8a` |
+| 🤖 Android | 13+ (API 33+) |
+| 🎯 Hedef SDK | API 35 |
+| 📏 Boyut | 31.643.847 bayt |
+| 🎮 Profil | PRAGMATA — `0400C76024710000` |
 
-### What's new in 0.1.2-native
+### 🔐 SHA-256
 
-- Rebranded launcher: label **PRAGMATA Native**, new icon, and drifting PRAGMATA key-art background.
-- Single-game build: only the PRAGMATA (`0400C76024710000`) profile is compiled in.
-- Common-host layout (`libnxhost.so` + `libnxprofile_0400C76024710000.so`), native on-device
-  packer, Lossless Scaling frame generation enabled.
-- Packer and shader-test updates; 73 selected Python tests and the embedded packer JNI test pass.
-- No game files, shaders, keys or firmware included.
+```text
+24fe7e1d81ade46b3dfeeb3d1012a5e36257ed5571506f47c425389ad700658a
+```
 
-### Install
+## 📲 Kurulum
+
+### Telefonda
+
+1. [Release sayfasından](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native) APK’yı indir.
+2. Android’in bilinmeyen uygulama iznini ver.
+3. APK’yı açıp kur.
+4. Uygulama içinden oyun dosyasını ekle ve hazırla.
+
+### ADB
 
 ```sh
 adb install -r PRAGMATA-Native-0.1.2-native-arm64.apk
 ```
 
-Or copy the APK to the phone and open it. This is an experimental lab build targeting
-Snapdragon 8 Elite (SM8750 / Adreno 830); add your own game dump and prepare it on-device.
-Provided as-is, without support.
+## 🧪 Donanım hedefi
 
-## License and credits
+| Bileşen | Hedef |
+|---|---|
+| İşlemci | Snapdragon 8 Elite — SM8750 |
+| GPU | Adreno 830 |
+| Android | API 33–35 |
+| Mimari | arm64-v8a |
+| Önerilen RAM | 12 GB+ |
 
-The APK is a **GPL-3.0-or-later** combined work (LSFG frame generation, the shader translator,
-compute mesh emulation; see `android/NOTICE.md` in the source snapshot). The MIT parts keep
-their MIT license (`LICENSE`).
+Başka cihazlarda görünüm, hız veya uyumluluk değişebilir.
 
-- Source baseline: <https://github.com/KintsugiVK/pragmata-android-lab> @ `9cdb99244787d919b218b8ffdb1dc5939e2636f7`
-- Credits: seedds / nxnative, Banana Native, KintsugiVK / PRAGMATA Android Lab, EddizEge /
-  AnkaNative, Eden / LSFG, Ryujinx contributors and the projects listed in `android/NOTICE.md`.
+## ⚠️ Bu sürüm ne içermez?
+
+- ❌ PRAGMATA oyun dosyaları
+- ❌ ROM / NSP / NUP / anahtar
+- ❌ Firmware veya özel NPU dosyaları
+- ❌ `Lossless.dll` veya paylaşılamayan ikili dosyalar
+
+APK yalnızca deneysel launcher, native host ve araçları içerir.
+
+## 📜 Lisans
+
+Bu deneysel APK; LSFG, on-device shader translator ve mesh-emulation bileşenleri nedeniyle
+**GPL-3.0-or-later** lisanslı birleşik bir yapı olabilir. MIT bileşenler lisanslarını korur.
+
+Kaynak ve teknik belgeler:
+
+- [PRAGMATA Android Lab](https://github.com/KintsugiVK/pragmata-android-lab)
+- [nxnative](https://github.com/seedds/nxnative)
+- [Sürüm ve APK indirme sayfası](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.2-native)
+
+## 📥 İndir
+
+<p align="center">
+  <a href="https://github.com/huseyinzol07/pragmata-native/releases/download/v0.1.2-native/PRAGMATA-Native-0.1.2-native-arm64.apk">
+    <b>⬇️ PRAGMATA Native 0.1.2-native APK’yı indir</b>
+  </a>
+  <br><br>
+  <b>31.6 MB • Android 13+ • arm64-v8a</b>
+</p>
