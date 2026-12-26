@@ -1,4 +1,5 @@
 <p align="center">
+  <img src="assets/pragmata-native-preview.png" alt="PRAGMATA Native banner" width="100%">
   <h1 align="center">PRAGMATA Native for Android</h1>
   <p align="center"><b>Deneysel Android / Vulkan / PRAGMATA lab build’i</b></p>
 </p>
