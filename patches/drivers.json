@@ -1,0 +1,42 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/GpuDriver.java": [
+    [
+      "    /** The driver the picker and the download list mark \" (recommended)\": the Qualcomm build 891.14 of StevenMXZ/Adreno-Tools-Drivers (release tag v891.14; the best results seen on\n     *  Qualcomm GPUs, wiki GPU-Drivers). An installed driver matches by \"891.14\" in its meta.json name or its folder name (a zip without a name takes the asset's, \"v891.14\").\n     *  It is only marked: the app never picks a driver by itself, a game's recommend row still decides the default */\n    static final String RECOMMENDED_VERSION = \"891.14\", RECOMMENDED_REPO = \"StevenMXZ/Adreno-Tools-Drivers\", RECOMMENDED_TAG = \"v891.14\";\n    static boolean recommended(Info i) { return i.name.contains(RECOMMENDED_VERSION) || i.dir.getName().contains(RECOMMENDED_VERSION); }\n\n",
+      ""
+    ],
+    [
+      "    /** The picked driver, null = the system's (also when the picked one was removed) */\n    static Info selected(Context c) {\n        String s = Prefs.of(c).getString(\"gpu_driver\", \"\");\n        if (s.isEmpty()) return null;\n        for (Info i : installed(c)) if (i.dir.getName().equals(s)) return i;\n        return null;\n    }\n\n    static void select(Context c, Info i) { Prefs.of(c).edit().putString(\"gpu_driver\", i == null ? \"\" : i.dir.getName()).commit(); }   // commit: the game runs in its own process (:game), which reads the file at start",
+      "    /** The readiness screen and picker must see the same effective driver as :game. */\n    static Info selected(Context c) { return selected(c, PragmaProfile.ID); }\n    static boolean isSystem(Context c) { return selected(c, PragmaProfile.ID) == null; }\n\n    /** Picker, successful zip/download installs and removal all use this path. */\n    static void select(Context c, Info i) {\n        choice(c, PragmaProfile.ID, i == null ? SYSTEM : i.dir.getName());\n    }"
+    ],
+    [
+      "    static void choice(Context c, String titleId, String v) {\n        String k = Prefs.gameKey(\"gpu_driver\", titleId);\n        if (v == null) Prefs.of(c).edit().remove(k).commit();\n        else Prefs.of(c).edit().putString(k, v).commit();\n    }\n\n    /** The driver a game starts with: its own pick, else the recommended one for this phone (Prefs.recommendedDriver: only one installed here), else the default; null = the\n     *  system's (also when the picked one was removed) */\n    static Info selected(Context c, String titleId) {\n        String s = choice(c, titleId);\n        if (s == null) s = Prefs.recommendedDriver(c, titleId);\n        if (s == null) return selected(c);\n        if (s.equals(SYSTEM)) return null;\n        for (Info i : installed(c)) if (i.dir.getName().equals(s)) return i;\n        return null;\n    }",
+      "    static void choice(Context c, String titleId, String v) {\n        boolean pragma = PragmaProfile.ID.equalsIgnoreCase(titleId);\n        String k = Prefs.gameKey(\"gpu_driver\", pragma ? PragmaProfile.ID : titleId);\n        android.content.SharedPreferences.Editor edit = Prefs.of(c).edit();\n        if (v == null) edit.remove(k);\n        else {\n            edit.putString(k, v);\n            if (pragma) edit.putString(\"gpu_driver\", SYSTEM.equals(v) ? \"\" : v);\n        }\n        // Persist both choices in the same transaction before handing off to :game.\n        edit.commit();\n    }\n\n    /** Preserve an explicit 0.1 title setting. Otherwise follow the launcher's pick,\n     *  including System. A removed driver's name must not silently select another driver. */\n    static Info selected(Context c, String titleId) {\n        boolean pragma = titleId == null || PragmaProfile.ID.equalsIgnoreCase(titleId);\n        String s = choice(c, pragma ? PragmaProfile.ID : titleId);\n        if (s == null && !pragma) s = Prefs.recommendedDriver(c, titleId);\n        if (s == null) s = Prefs.of(c).getString(\"gpu_driver\", \"\");\n        if (s.isEmpty() || SYSTEM.equals(s)) return null;\n        for (Info i : installed(c)) if (i.dir.getName().equals(s)) return i;\n        return null;\n    }"
+    ],
+    [
+      "inst.get(k).label() + (recommended(inst.get(k)) ? \" (recommended)\" : \"\")",
+      "inst.get(k).label()"
+    ],
+    [
+      "                        DriverZip.deleteTree(sel.dir); select(a, null);",
+      "                        DriverZip.deleteTree(sel.dir);\n                        select(a, null);\n                        if (sel.dir.exists()) {\n                            Toast.makeText(a, \"ko\".equals(Locale.getDefault().getLanguage())\n                                    ? \"기본 드라이버로 전환했지만 설치 폴더를 삭제하지 못했습니다.\"\n                                    : \"Switched to the system driver. The driver folder could not be removed.\",\n                                    Toast.LENGTH_LONG).show();\n                            return;\n                        }"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/DriverFetch.java": [
+    [
+      "StevenMXZ Qualcomm 891.14 (recommended) and Turnip",
+      "StevenMXZ Qualcomm / Turnip"
+    ],
+    [
+      "        boolean recommended() { return repo.equals(GpuDriver.RECOMMENDED_REPO) && tag.equals(GpuDriver.RECOMMENDED_TAG); }\n",
+      ""
+    ],
+    [
+      "return (recommended() ? \"(recommended) \" : \"\") + tag +",
+      "return tag +"
+    ],
+    [
+      "                for (int k = 0; k < got.size(); k++) if (got.get(k).recommended()) { got.add(0, got.remove(k)); break; }   // the recommended build first\n",
+      ""
+    ]
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "    int driver_id;\n    int qcom_old;",
+      "    int driver_id;\n    int prg_qcom_safe;                              // Opt-in for the system Qualcomm driver only, fixed for the session.\n    int qcom_old;"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_dev.c": [
+    [
+      "    V.driver_id = (int)pdr.driverID;",
+      "    V.driver_id = (int)pdr.driverID;\n    // Check the selected driver as well as the actual Vulkan driver. A failed custom driver load may silently use Qualcomm's.\n    {\n        const char *safe = getenv(\"DM_PRG_QCOM_SAFE\"), *drv = getenv(\"DM_VK_DRIVER\");\n        int requested = safe && !strcmp(safe, \"1\");\n        V.prg_qcom_safe = requested && (!drv || !*drv || !strcmp(drv, \"system\")) && !vka_driver_tag() &&\n                          V.props.vendorID == 0x5143u && V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY;\n        if (requested)\n            VLOG(\"PRG QCOM SAFE: %s (vendor=%#x device=%#x driverID=%d)\",\n                 V.prg_qcom_safe ? \"active, on-demand pipelines, no GPL/prewarm/async/SBUF vector rewrite\" : \"ignored, requires system Qualcomm\",\n                 V.props.vendorID, V.props.deviceID, V.driver_id);\n    }"
+    ],
+    [
+      "      V.gpl = want && x_gpl &&",
+      "      V.gpl = !V.prg_qcom_safe && want && x_gpl &&"
+    ],
+    [
+      "           : !x_gpl ? \"not on this device\"",
+      "           : V.prg_qcom_safe ? \"off (DM_PRG_QCOM_SAFE=1)\" : !x_gpl ? \"not on this device\""
+    ]
+  ],
+  "dm/gfx/vk_android/vka_shader.c": [
+    [
+      "        const char *e = getenv(\"DM_VK_SBUF_VEC_GEN\");\n        v = (e && *e) ? atoi(e) : 3;",
+      "        const char *e = getenv(\"DM_VK_SBUF_VEC_GEN\");\n        v = V.prg_qcom_safe ? 0 : ((e && *e) ? atoi(e) : 3);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "static void pw_start(void) {\n    int nt = VKA_ENV(\"DM_VK_PREWARM\",",
+      "static void pw_start(void) {\n    if (V.prg_qcom_safe) return;   // Keep the disk cache, skip speculative compiles and the prepare hold.\n    int nt = VKA_ENV(\"DM_VK_PREWARM\","
+    ],
+    [
+      "static void as_start(void) {\n    int v = VKA_ENV(\"DM_VK_PSO_ASYNC\",",
+      "static void as_start(void) {\n    if (V.prg_qcom_safe) return;   // No graphics or compute background queue.\n    int v = VKA_ENV(\"DM_VK_PSO_ASYNC\","
+    ],
+    [
+      "static int build_begin(const char *what, uint64_t vs, uint64_t fs) {\n    static pthread_once_t o =",
+      "static int build_begin(const char *what, uint64_t vs, uint64_t fs) {\n    if (V.prg_qcom_safe) {\n        // Sample entry before the driver call. The last sampled key is not necessarily the failing one.\n        static _Atomic unsigned samples;\n        unsigned n = atomic_fetch_add_explicit(&samples, 1u, memory_order_relaxed) + 1u;\n        if (n <= 16 || (n <= 8192 && !(n & (n - 1u))))\n            VLOG(\"PRG QCOM SAFE compile sample #%u tid=%d %s keys=%016llx/%016llx\", n, (int)gettid(), what,\n                 (unsigned long long)vs, (unsigned long long)fs);\n    }\n    static pthread_once_t o ="
+    ]
+  ],
+  "dm/gfx/vk_android/vka_dlss.c": [
+    [
+      "        if (!r) r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, &D.p[k]);",
+      "        if (!r && V.prg_qcom_safe) VLOG(\"PRG QCOM SAFE upscaler pipeline %d (%zu bytes)\", k, size[k]);\n        if (!r) r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, &D.p[k]);"
+    ],
+    [
+      "        r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, &D.p[k]);\n        vk.vkDestroyShaderModule",
+      "        if (V.prg_qcom_safe) VLOG(\"PRG QCOM SAFE optional upscaler pipeline %d (%zu bytes)\", k, bytes);\n        r = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, &D.p[k]);\n        vk.vkDestroyShaderModule"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_memu.c": [
+    [
+      "    VkResult result = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, out);",
+      "    if (V.prg_qcom_safe) VLOG(\"PRG QCOM SAFE mesh helper pipeline (%zu bytes)\", bytes);\n    VkResult result = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &ci, NULL, out);"
+    ]
+  ]
+}

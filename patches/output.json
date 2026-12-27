@@ -1,0 +1,18 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/GameActivity.java": [
+    [
+      "        SurfaceView surface = new SurfaceView(this);\n        surface.getHolder().addCallback(this);",
+      "        SurfaceView surface = new SurfaceView(this);\n        if (PragmaProfile.ID.equalsIgnoreCase(id) && PragmaProfile.fullHd(this)) {\n            // Keep the full view and TouchControls in the same coordinate space. Scale only\n            // its backing canvas: 2560x1600 -> 1920x1200 with a fitted 1920x1080 picture.\n            surface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {\n                int w = r - l, h = b - t;\n                if (w <= 0 || h <= 0 || (w == or - ol && h == ob - ot)) return;\n                if (w <= 1920 || h <= 1080 || w <= h) {\n                    surface.getHolder().setSizeFromLayout();\n                    return;\n                }\n                double ratio = Math.max(1920.0 / w, 1080.0 / h);\n                surface.getHolder().setFixedSize((int)Math.round(w * ratio), (int)Math.round(h * ratio));\n            });\n        }\n        surface.getHolder().addCallback(this);"
+    ],
+    [
+      "            runPresentationScale = PragmataGraphics.value(env, PragmataGraphics.PRESENT);",
+      "            if (\"1\".equals(PragmataGraphics.value(env, \"DM_PRG_FULL_HD\"))) {\n                // The host draws in buffer pixels. Let fpsTick use the full-resolution\n                // Android HUD, as it does with the built-in device scaler.\n                env.removeIf(line -> line.startsWith(\"DM_VK_OVERLAY=\"));\n                env.add(\"DM_VK_OVERLAY=0\");\n            }\n            runPresentationScale = PragmataGraphics.value(env, PragmataGraphics.PRESENT);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_present.c": [
+    [
+      "    int dx = fr[0], dy = fr[1], dw = fr[2], dh = fr[3];",
+      "    int dx = fr[0], dy = fr[1], dw = fr[2], dh = fr[3];\n    // One game per process. Report the actual presentation crop (after reconstruction)\n    // and fitted rectangle on changes only. Skip interpolated frames.\n    static int prg_hd = -1;\n    if (prg_hd < 0) {\n        const char *flag = getenv(\"DM_PRG_FULL_HD\");\n        prg_hd = flag && !strcmp(flag, \"1\");\n    }\n    if (prg_hd && im && !it->src) {\n        static int prev_cw, prev_ch, prev_dw, prev_dh, prev_ew, prev_eh;\n        if (cw != prev_cw || ch != prev_ch || dw != prev_dw || dh != prev_dh || ew != prev_ew || eh != prev_eh) {\n            VLOG(\"[PRG-HD] present: source %dx%d -> picture %dx%d, surface %dx%d\", cw, ch, dw, dh, ew, eh);\n            prev_cw = cw; prev_ch = ch; prev_dw = dw; prev_dh = dh; prev_ew = ew; prev_eh = eh;\n        }\n    }"
+    ]
+  ]
+}

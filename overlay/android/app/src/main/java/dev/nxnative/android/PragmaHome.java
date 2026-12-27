@@ -149,8 +149,8 @@ final class PragmaHome extends LinearLayout {
             area.addView(bar,weighted(.91f));
             line(area,true);
         }
-        String[] names = ko ? new String[]{"그래픽","조작·언어","데이터","시스템"} :
-                                new String[]{"Graphics","Input & language","Data","System"};
+        String[] names = ko ? new String[]{"그래픽","세부 조정","조작·언어","데이터","시스템"} :
+                                new String[]{"Graphics","Detail","Input & language","Data","System"};
         for (int i=0;i<names.length;i++) {
             int index=i;
             TextView b=label(names[i],narrow?72:0);
@@ -354,8 +354,9 @@ final class PragmaHome extends LinearLayout {
         }
         selected=null; list.removeAllViews(); refreshers.clear();rows.clear();scroll.scrollTo(0,0);
         if(tab==0)graphics();
-        else if(tab==1) { controls(); languages(); }
-        else if(tab==2)data();
+        else if(tab==1)detail();
+        else if(tab==2) { controls(); languages(); }
+        else if(tab==3)data();
         else system();
         if(!isInTouchMode() && !rows.isEmpty()) rows.get(0).requestFocus();
     }
@@ -372,22 +373,59 @@ final class PragmaHome extends LinearLayout {
         return true;
     }
     private void graphics() {
-        choose(l("그래픽 프리셋","Graphics preset"),l("게임 엔진의 그래픽 품질을 선택합니다. 기본값은 최적화입니다. 변경한 설정은 다음 게임 시작 시 적용됩니다.","Choose an engine quality preset. Optimized is the default. Changes apply on the next launch."),
-                ko?new String[]{"원본","최적화","성능"}:new String[]{"Original","Optimized","Performance"},
-                ()->PragmaProfile.profile(a), n->PragmaProfile.profile(a,n));
-        choose(l("출력 해상도","Output resolution"),l("720p에서 기본 3D 화면은 640 × 360으로 그린 뒤 1280 × 720으로 확대합니다. HUD는 출력 해상도를 사용합니다.","At 720p, the base 640 × 360 scene is reconstructed to 1280 × 720. The HUD uses the output resolution."),
-                new String[]{"720p","864p"},()->PragmaProfile.output(a)==720?0:1,n->PragmaProfile.output(a,n==0?720:864));
+        String[] modes=ko?new String[]{"성능","균형","화질","저부하"}:new String[]{"Performance","Balanced","Quality","Light"};
+        row(l("8 Elite 프리셋","8 Elite preset"),
+                l("30 FPS 목표 · 성능과 균형은 558p, 화질은 720p, 저부하는 360p에서 1080p로 확대합니다. 세부 조정에서 개별 변경할 수 있습니다. 다음 실행부터 적용합니다.",
+                  "Targets 30 FPS at 1080p. Performance and Balanced use 558p, Quality 720p, Light 360p. Customize in Detail. Applies on next launch."),
+                ()->{int i=PragmaProfile.preset(a);return i<0?l("사용자 설정","Custom"):modes[i];},
+                n->{int i=PragmaProfile.preset(a);PragmaProfile.preset(a,Math.floorMod((i<0&&n<0?0:i)+n,modes.length));},false);
+        choose(l("3D → 출력 해상도","3D → output"),
+                l("게임의 3D 입력과 확대 목표입니다. 558p는 992 × 558입니다. 1080p는 게임의 720p 화면을 한 번 더 확대합니다. 지원하지 않는 게임 빌드는 기본 3D 크기를 유지합니다.",
+                  "Scene input and display target. 558p is 992 × 558. 1080p scales the 720p game frame to fit. Unrecognized builds keep the original input."),
+                new String[]{"360p → 720p","432p → 864p","360p → 1080p","558p → 1080p","720p → 1080p"},
+                ()->PragmaProfile.size(a),n->PragmaProfile.size(a,n));
         int[] rates={20,30,40,45,60};
-        row(l("프레임 레이트","Frame rate"),l("원본 프레임의 상한입니다. 30 FPS에서는 한 프레임에 약 33.3ms를 사용할 수 있습니다. 프레임 생성은 처음에 꺼져 있습니다.","Caps game frames. 30 FPS gives each frame about 33.3 ms. Frame generation starts off."),
+        row(l("프레임 레이트","Frame rate"),l("게임 프레임의 상한입니다. 30 FPS를 유지하려면 한 프레임을 약 33.3ms 안에 처리해야 합니다.","Caps real frames. A steady 30 FPS needs a frame every 33.3 ms."),
                 ()->PragmaProfile.fps(a)+" FPS",n->{int k=0;for(int i=0;i<rates.length;i++)if(rates[i]==PragmaProfile.fps(a))k=i;
                     PragmaProfile.fps(a,rates[Math.floorMod(k+n,rates.length)]);},false);
-        choose(l("업스케일링","Upscaling"),l("작은 3D 화면을 출력 크기로 복원합니다. Snapdragon 8 Elite에는 GSR2 NEXT를 기본으로 사용합니다.","Reconstruct the 3D scene at the output size. GSR2 NEXT is the initial choice for Snapdragon 8 Elite."),
+        choose(l("3D 업스케일링","Reconstruction"),
+                l("3D 장면을 게임 화면 크기로 복원합니다. 바이리니어가 가볍고 GSR2 NEXT는 이전 프레임을 활용합니다. 720p 입력에서 바이리니어는 1:1입니다.",
+                  "Bilinear is lightest. GSR2 NEXT uses frame history. Bilinear at 720p input is 1:1."),
                 new String[]{"GSR2 NEXT","GSR2 Classic","FSR 1","FSR 3.1",l("바이리니어","Bilinear")},()->PragmaProfile.scaler(a),n->PragmaProfile.scaler(a,n));
-        toggle(l("성능 HUD","Performance HUD"),l("게임 위에 성능 정보를 표시합니다. 표시 항목은 게임의 사이드 메뉴에서 설정할 수 있습니다.","Display performance during play. Change the metrics in the in-game side menu."),
+        choose(l("화면 확대 필터","Display filter"),l("마지막 확대 단계에 적용합니다. 선명도는 SGSR 1, 낮은 부하는 바이리니어를 권장합니다.","Final scaling pass. Choose SGSR 1 for sharper edges or Bilinear to minimize work."),
+                new String[]{l("바이리니어","Bilinear"),"SGSR 1",l("바이큐빅","Bicubic"),"FSR 1"},()->PragmaProfile.filter(a),n->PragmaProfile.filter(a,n));
+        toggle(l("성능 HUD","Performance HUD"),l("게임 위에 성능 정보를 표시합니다. 사이드 메뉴에서 표시 항목을 바꿀 수 있습니다.","Adjust the in-game performance readout in the side menu."),
                 ()->PragmaProfile.hud(a),v->PragmaProfile.hud(a,v));
-        link(l("GPU 드라이버","GPU driver"),l("기본 드라이버와 직접 설치한 드라이버를 선택합니다. 새 드라이버는 다음 실행부터 사용합니다.","Select the system driver or a driver you installed. Changes apply at launch."),a::chooseDriver);
+        link(l("GPU 드라이버","GPU driver"),l("시스템 드라이버나 설치한 드라이버를 선택하세요. 게임이 종료되면 설치한 Turnip과 비교하세요.","Select a driver for the next launch. If startup fails, compare with a compatible Turnip build."),a::chooseDriver);
     }
-
+    private void option(int field,String name,String hint,String[] values,String[] display){
+        choose(name,hint,display,()->Math.max(0,java.util.Arrays.asList(values).indexOf(PragmaProfile.detail(a,field))),
+                i->PragmaProfile.detail(a,field,values[i]));
+    }
+    private void detail() {
+        String[] base=ko?new String[]{"원본","최적화","성능"}:new String[]{"Original","Optimized","Performance"};
+        row(l("엔진 기본값","Engine profile"),
+                l("이 항목을 바꾸면 아래의 그림자, 음영과 거리 설정을 다시 맞춥니다. 3D 해상도와 필터는 유지합니다.",
+                  "Resets shadow, shading and distance settings together. Keeps resolution and filters."),
+                ()->PragmaProfile.customDetail(a)?l("직접 조정","Custom"):base[PragmaProfile.profile(a)],
+                n->PragmaProfile.profile(a,Math.floorMod(PragmaProfile.profile(a)+n,3)),false);
+        option(0,l("그림자 해상도","Shadow map"),l("그림자 가장자리의 디테일을 정합니다. 낮출수록 메모리와 픽셀 처리량을 줄입니다.","Smaller maps cost less but soften shadow edges."),
+                new String[]{"384","512","768","1024"},new String[]{"384 px","512 px","768 px","1024 px"});
+        option(1,l("주변광 차폐","Ambient occlusion"),l("간접 음영 계산에 포함할 지오메트리 수입니다. 낮추면 작은 물체 주변의 음영이 줄어듭니다.","Limit geometry used for contact shading. Lower values can remove fine shadows."),
+                new String[]{"32","64","96","128","256"},new String[]{"32","64","96","128","256"});
+        option(2,l("원거리 디테일","Mesh detail"),l("낮추면 먼 물체를 단순하게 그립니다. 이동할 때 모양이 바뀌는 지점이 보일 수 있습니다.","Reduce geometry at distance. Detail transitions can become visible."),
+                new String[]{"50","65","80","100"},new String[]{"50%","65%","80%","100%"});
+        option(3,l("작은 물체 단순화","LOD threshold"),l("높이면 작은 물체를 더 일찍 단순화합니다.","Increase to simplify small objects sooner."),
+                new String[]{"10","12","14","18"},new String[]{"10%","12%","14%","18%"});
+        option(4,l("그림자 단순화","Shadow LOD bias"),l("높이면 그림자를 만드는 형상을 단순화합니다.","Increase to simplify shadow casters."),
+                new String[]{"0","100","150","200"},new String[]{"0","+1.0","+1.5","+2.0"});
+        toggle(l("반투명 그림자","Translucent shadows"),l("반투명 물체가 드리우는 그림자를 계산합니다.","Draw shadows for translucent surfaces."),
+                ()->"1".equals(PragmaProfile.detail(a,5)),v->PragmaProfile.detail(a,5,v?"1":"0"));
+        toggle(l("선택적 VRS","Selective VRS"),l("지원 GPU의 일부 장면에서 픽셀 연산을 줄입니다. 시스템 드라이버 호환 모드에서는 적용하지 않습니다.","Use a coarse shading rate on selected passes where supported. Disabled in system compatibility mode."),
+                ()->PragmaProfile.vrs(a),v->PragmaProfile.vrs(a,v));
+        toggle(l("퀄컴 호환 모드","Qualcomm compatibility"),l("기본 퀄컴 드라이버에서 초기 셰이더 컴파일 충돌을 줄이기 위한 실험 옵션입니다. 새 장면에서 잠시 끊길 수 있습니다. Turnip에는 적용하지 않습니다.","Experimental startup protection on stock Qualcomm. First encounters may stutter. Turnip is unaffected."),
+                ()->PragmaProfile.safe(a),v->PragmaProfile.safe(a,v));
+    }
     private void controls() {
         toggle(l("컨트롤러 진동","Controller vibration"),l("지원하는 게임과 컨트롤러에서 진동 피드백을 사용합니다.","Allow rumble on supported games and controllers."),
                 ()->Prefs.rumble(a,PragmaProfile.ID),b->Prefs.rumble(a,PragmaProfile.ID,b));
@@ -431,9 +469,13 @@ final class PragmaHome extends LinearLayout {
     private void system() {
         toggle(l("바로 실행","Quick launch"),l("게임 준비가 끝나면 다음에 앱을 열 때 자동으로 실행합니다. 사이드 메뉴에서 런처를 선택하면 이 화면으로 돌아옵니다.","Start a prepared game on a fresh app launch. Choose Launcher in the side menu to return."),
                 ()->quick(a),v->local(a).edit().putBoolean("quick",v).apply());
+        toggle(l("복귀 시 일시정지","Pause on return"),l("앱으로 돌아왔을 때 바로 게임이 진행되지 않게 합니다.","Keep the game paused when returning to the app."),
+                ()->Prefs.pauseOnReturn(a,PragmaProfile.ID),b->Prefs.pauseOnReturn(a,PragmaProfile.ID,b));
+        toggle(l("준비 중 화면 유지","Keep awake during setup"),l("셰이더를 준비하는 동안 화면 자동 꺼짐을 막습니다. 배터리 사용량이 늘 수 있습니다.","Prevent sleep while preparing shaders. May increase battery usage."),
+                ()->Prefs.keepScreenPreparing(a),b->Prefs.keepScreenPreparing(a,b));
         link(l("실행 설정 초기화","Reset launch settings"),l("그래픽, FPS, HUD와 게임 언어를 처음 값으로 되돌립니다. 저장 파일은 유지합니다.","Restore the initial graphics, FPS, HUD and game language. Your saves are kept."),()->new PadFocus.Builder(a)
                 .setTitle(l("실행 설정을 초기화할까요?","Reset launch settings?"))
-                .setMessage(l("720p, 30 FPS, GSR2 NEXT, 최적화, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore 720p, 30 FPS, GSR2 NEXT, Optimized and Korean. Turn off frame generation and enable the HUD."))
+                .setMessage(l("360p → 720p, 30 FPS, GSR2 NEXT, 최적화, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore 360p → 720p, 30 FPS, GSR2 NEXT, Optimized and Korean. Turn off frame generation and enable the HUD."))
                 .setPositiveButton(android.R.string.ok,(d,w)->{PragmaProfile.reset(a);show(0);})
                 .setNegativeButton(android.R.string.cancel,null).show());
         link(l("업데이트 확인","Check for updates"),l("브라우저에서 최신 정식 버전을 확인합니다. 게임 준비가 끝난 뒤에 설치하세요.","View the latest release in your browser. Finish game preparation before updating."),()->{

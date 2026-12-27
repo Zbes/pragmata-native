@@ -1,10 +1,10 @@
-# Building PRAGMATA Android 0.11
+# Building PRAGMATA Android 0.30
 
 This is an Android host, launcher and on-device preparation toolchain. No game files or device secrets are required to build it.
 
 ## Sources
 
-This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.11 release](https://github.com/Zbes/pragmata-native/releases/tag/0.11) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
+This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.30 release](https://github.com/Zbes/pragmata-native/releases/tag/0.30) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
 
 The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https://github.com/0xm3trix/elden-native/commit/4b27fa280a5610ec08bc937db817cd44bc2e2103) to this host. Descriptor bytes, including padding and overlapping image slots, are checked against the previous implementation. No Elden-specific shader, memory layout or thermal policy is applied.
 
@@ -13,14 +13,17 @@ The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https:
 Use Linux, JDK 17, Android API 36, Build Tools 35 and 36, NDK 28.2.13676358, CMake 3.22.1, Ninja, zsh, .NET SDK 10 and Python 3.14. Set ANDROID_HOME to the SDK and put its command-line tools on PATH. Install packages listed in the Android workflow. Use a fresh, writable folder for each build.
 
 ```sh
-git clone --branch 0.11 https://github.com/Zbes/pragmata-native.git
+git clone --branch 0.30 https://github.com/Zbes/pragmata-native.git
 cd pragmata-native
 git clone https://github.com/KintsugiVK/pragmata-android-lab.git runtime
 git -C runtime checkout --detach 9cdb99244787d919b218b8ffdb1dc5939e2636f7
 python3 -m pip install fonttools lz4 'capstone>=5,<6' zbic
 python3 tools/apply.py
+python3 tools/check_drivers.py runtime
+gcc -std=c11 -I runtime tools/test_profiles.c -lm -o /tmp/prg-host && /tmp/prg-host
+aarch64-linux-gnu-gcc -std=c11 -static -I runtime tools/test_profiles.c -lm -o /tmp/prg-arm && qemu-aarch64 /tmp/prg-arm
 python3 tools/check_c2.py runtime
-(cd runtime && python3 -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext)
+(cd runtime && python3 -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext dm.tools.tests.test_android_driverzip)
 bash tools/build.sh
 ```
 
@@ -30,7 +33,7 @@ The result is the unsigned APK `out/port.bin`. Sign your own build with Android 
 
 ## Device validation
 
-Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-run defaults are GSR2 NEXT, 720p reconstructed output, 30 FPS game cap, optimized RE profile and frame generation disabled. Check the effective options and logged GPU path before comparing scenes. Measure repeat runs after preparation on the same game build, driver and power mode. Report frame times and stalls separately. The build and UI checks do not exercise gameplay, game saves, driver compatibility or sustained hardware performance.
+Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-run defaults are GSR2 NEXT, 720p reconstructed output, 30 FPS game cap, optimized RE profile and frame generation disabled. Check the effective options and logged GPU path before comparing scenes. For 1080p modes compare the requested input to `[PRG-HD] evaluated` and `[PRG-HD] present`. The probe validates the exact title, module build, initializer and both size records. A different build can retain a half-resolution scene. Measure repeat runs after preparation on the same game build, driver and power mode. Report frame times and stalls separately. The build and UI checks do not exercise gameplay, game saves, driver compatibility or sustained hardware performance.
 
 
 `tools/drive_smoke.py` runs after the signed upgrade and clean-install test on an empty Android 14 Actions emulator. It uses synthetic logs and a local Android document provider. It tests the picker, process restart, replacement with a shorter log, cancellation and recovery. Google account sign-in, cloud sync and real gameplay require device testing.

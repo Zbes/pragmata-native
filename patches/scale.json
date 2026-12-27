@@ -1,0 +1,26 @@
+{
+  "dm/gfx/nvn/dlss_scale.h": [
+    [
+      "// 100 until the matching engine table is successfully updated. The Vulkan",
+      "// Fixed 16:9 sources for the 720p reconstruction -> 1080p presentation profiles.\n// Parse before installing the probe. Only the launcher's non-FSR4 backends\n// can use these sizes. Neither VISION IDs nor percentage overrides are repurposed.\nstatic inline uint32_t prg_hd_source_height(const char *enabled, const char *height,\n                                             const char *backend, const char *scale,\n                                             const char *drs, const char *vision) {\n    if (!enabled || strcmp(enabled, \"1\") || !height || !backend ||\n        (strcmp(backend, \"1\") && strcmp(backend, \"2\") &&\n         strcmp(backend, \"3\") && strcmp(backend, \"4\")) ||\n        (scale && strcmp(scale, \"100\")) ||\n        (drs && strcmp(drs, \"0\")) || (vision && strcmp(vision, \"0\"))) return 0;\n    if (!strcmp(height, \"360\")) return 360u;\n    if (!strcmp(height, \"558\")) return 558u;\n    if (!strcmp(height, \"720\")) return 720u;\n    return 0;\n}\n\n// Called on a private snapshot. Validate both complete half-resolution\n// records before changing any field. Fixed input means opt = max = min.\nstatic inline int prg_hd_source_entries(prg_dlss_size_entry entries[2],\n                                         uint32_t ow, uint32_t oh, uint32_t h) {\n    if (!entries || !dlss_scale_is_720_out(ow, oh) ||\n        (h != 360u && h != 558u && h != 720u)) return 0;\n    uint32_t w = (h / 9u) * 16u;\n    return prg_dlss_scale_entries_range(entries, ow, oh, w, h, w, h);\n}\n\n// 100 until the matching engine table is successfully updated. The Vulkan"
+    ]
+  ],
+  "dm/host/android/prg_render_scale.c": [
+    [
+      "static int requested_pct, vision_level, vision_graph, drs_mode;",
+      "static int requested_pct, vision_level, vision_graph, drs_mode;\nstatic uint32_t prg_hd_height;  // immutable after probe registration"
+    ],
+    [
+      "    int id = vision_request(output[0], output[1]);",
+      "    if (prg_hd_height) {\n        // SIGTRAP: no logging, environment access, allocation or locking here.\n        // Reject an unfamiliar output, cross-page record pair or changed initializer.\n        if (!dlss_scale_is_720_out(output[0], output[1]) ||\n            (start & page_mask) != ((start + sizeof entries - 1) & page_mask) ||\n            plat_mem_read(start, entries, sizeof entries) ||\n            !prg_hd_source_entries(entries, output[0], output[1], prg_hd_height)) return;\n        // 360p is already the verified 640x360 baseline. Never rewrite it.\n        if (prg_hd_height != DLSS_SCALE_720_BASE_H &&\n            plat_mem_write(start, entries, sizeof entries)) return;\n        return;\n    }\n\n    int id = vision_request(output[0], output[1]);"
+    ],
+    [
+      "    if (requested_pct == 100 && !vision_level && !drs_mode) return;",
+      "    prg_hd_height = prg_hd_source_height(getenv(\"DM_PRG_FULL_HD\"), getenv(\"DM_PRG_SOURCE_HEIGHT\"),\n                                         dlss, getenv(\"DM_VK_RENDER_SCALE\"),\n                                         getenv(\"DM_VK_ASTRA_DRS\"), level);\n    if (requested_pct == 100 && !vision_level && !drs_mode && !prg_hd_height) return;"
+    ],
+    [
+      "    dm_probe_register(main, OFF_SIZE_READY, 0x9105c3ffu, prg_scale_sizes);",
+      "    int size_probe = dm_probe_register(main, OFF_SIZE_READY, 0x9105c3ffu, prg_scale_sizes);\n    if (prg_hd_height) {\n        // This is a request. The Vulkan evaluator logs the actual dimensions.\n        LOG(\"[PRG-HD] source request %ux%u -> 1280x720, size probe %s\",\n            prg_hd_height / 9u * 16u, prg_hd_height,\n            size_probe == 0 ? \"registered\" : \"unavailable\");\n        return;\n    }"
+    ]
+  ]
+}

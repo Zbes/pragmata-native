@@ -9,7 +9,7 @@ import java.util.Map;
 import static dev.nxnative.android.PragmataGraphics.*;
 
 /** The single-title launcher writes the same per-title settings read by GameActivity and SidePanel.
- *  720p is the reconstructed output. The engine starts with 640 × 360 internal 3D at this setting.
+ *  HD modes use fixed 3D input, a 720p game target and a fitted presentation.
  *  A 30 FPS limit is a ceiling on actual game frames. It does not guarantee 30 on the device. */
 final class PragmaProfile {
     static final String ID = TITLE;
@@ -35,6 +35,11 @@ final class PragmaProfile {
 
     private static void seed(SharedPreferences p, boolean reset) {
         SharedPreferences.Editor edit = p.edit();
+        if (reset) {
+            for (String key:DETAIL) edit.remove(graphicsKey(key));
+            for (String key:new String[]{PRESENT,VRS,QCOM_SAFE}) edit.remove(graphicsKey(key));
+            edit.putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100);
+        }
         for (Map.Entry<String, String> value : standaloneGraphics().entrySet()) {
             String key = graphicsKey(value.getKey());
             if (reset || !p.contains(key)) edit.putString(key, value.getValue());
@@ -54,10 +59,68 @@ final class PragmaProfile {
         return value != null ? value : new PragmataSettings.RowValues(c, ID).effective(key);
     }
 
-    static int output(Context c) { return "720p".equals(read(c, OUTPUT_PROFILE)) ? 720 : 864; }
-    static void output(Context c, int lines) {
-        if (lines != 720 && lines != 864) throw new IllegalArgumentException("output");
-        PragmataSettings.set(c, ID, OUTPUT_PROFILE, lines + "p");
+    private static String local(Context c, String key, String fallback) {
+        return Prefs.of(c).getString(graphicsKey(key), fallback);
+    }
+    static boolean safe(Context c) { return !"0".equals(local(c,QCOM_SAFE,"1")); }
+    static void safe(Context c, boolean on) { PragmataSettings.set(c,ID,QCOM_SAFE,on?"1":"0"); }
+    static boolean fullHd(Context c) { return hd(local(c,OUTPUT_PROFILE,"")); }
+    static int size(Context c) {
+        int i = Arrays.asList(SIZES).indexOf(read(c,OUTPUT_PROFILE));
+        return i < 0 ? 1 : i;
+    }
+    static void size(Context c,int choice) {
+        SharedPreferences.Editor edit = Prefs.of(c).edit().putString(graphicsKey(OUTPUT_PROFILE),SIZES[choice]);
+        if (hd(SIZES[choice])) {
+            edit.putString(graphicsKey(RENDER_SCALE),"100").putString(graphicsKey(ASTRA_DRS),"0");
+            if (!Arrays.asList(FILTERS).contains(read(c,PRESENT))) edit.putString(graphicsKey(PRESENT),"sgsr1");
+        }
+        edit.commit();
+    }
+    static int filter(Context c) {
+        int i = Arrays.asList(FILTERS).indexOf(read(c,PRESENT));
+        return i < 0 ? (fullHd(c) ? 1 : 2) : i;
+    }
+    static void filter(Context c,int i) { PragmataSettings.set(c,ID,PRESENT,FILTERS[i]); }
+    static boolean vrs(Context c) { return "1".equals(local(c,VRS,"0")); }
+    static void vrs(Context c, boolean on) { PragmataSettings.set(c,ID,VRS,on?"1":"0"); }
+
+    // Never relabel or overwrite existing choices at upgrade. Match the effective values.
+    static int preset(Context c) {
+        if (fps(c)!=30 || Lsfg.on(c,ID)) return -1;
+        for(int i=0;i<4;i++){
+            boolean same = true;
+            for (Map.Entry<String,String> e:elite(i).entrySet()) {
+                if (!e.getValue().equals(local(c,e.getKey(),null))) { same=false; break; }
+            }
+            if (same) return i;
+        }
+        return -1;
+    }
+    static void preset(Context c, int i) {
+        SharedPreferences.Editor e = Prefs.of(c).edit();
+        for (Map.Entry<String,String> entry:elite(i).entrySet())
+            e.putString(graphicsKey(entry.getKey()),entry.getValue());
+        e.putInt(gameKey("fps_cap"),30).putBoolean(gameKey("lsfg"),false)
+            .putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100).commit();
+    }
+
+    static String detail(Context c,int n) {
+        return local(c,DETAIL[n],PLANS[profile(c)][n]);
+    }
+    static void detail(Context c,int n,String value) {
+        // Custom detail requires an active engine profile. Snapshot the other values
+        // first so changing just one field keeps every other row as displayed.
+        SharedPreferences.Editor e = Prefs.of(c).edit();
+        int base = profile(c);
+        if (base == 0) e.putString(graphicsKey(RE_PROFILE),"1");
+        for (int i=0;i<DETAIL.length;i++)
+            e.putString(graphicsKey(DETAIL[i]),i==n ? value : detail(c,i));
+        e.commit();
+    }
+    static boolean customDetail(Context c) {
+        for(int i=0;i<DETAIL.length;i++) if(!detail(c,i).equals(PLANS[profile(c)][i]))return true;
+        return false;
     }
 
     static int fps(Context c) {
@@ -77,7 +140,9 @@ final class PragmaProfile {
     }
     static void profile(Context c, int mode) {
         if (mode < 0 || mode >= RE_PROFILES.length) throw new IllegalArgumentException("profile");
-        PragmataSettings.set(c, ID, RE_PROFILE, RE_PROFILES[mode]);
+        SharedPreferences.Editor e = Prefs.of(c).edit().putString(graphicsKey(RE_PROFILE),RE_PROFILES[mode]);
+        for(String key:DETAIL)e.remove(graphicsKey(key));
+        e.commit();
     }
 
     // 0 GSR2 NEXT, 1 GSR2 Classic, 2 FSR 1, 3 FSR 3.1, 4 Bilinear.
