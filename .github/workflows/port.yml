@@ -1,0 +1,106 @@
+name: Publish PRAGMATA Android 0.1
+on:
+  push:
+    branches: [build-0.1]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.1
+          run-id: 52066028574
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.1
+          run-id: 52065804567
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo '938761c3f59c95befd7ad29a821340c1960f34e32b43d4042f556916e62843a0  pragmata-android-0.1.apk' | sha256sum -c -
+          echo 'f1082621f52ffe0dac8bfdb7943946c09253d33294a4157512b93849d4bf1ff9  pragmata-android-0.1-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.1.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.1.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='1' versionName='0.1'" /tmp/app
+          tar -tzf pragmata-android-0.1-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.1/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = 'd5092620f64c38ef707cf22b238028200b88358a'
+          test "$(gh api "$base/git/ref/heads/release/0.1" --jq .object.sha)" = 'd5092620f64c38ef707cf22b238028200b88358a'
+          test "$(gh api "$base/actions/runs/52066028574" --jq .head_sha)" = '745a9d812bb0a4ad6be147d125a35b6cbb0f45b1'
+          test "$(gh api "$base/actions/runs/52066028574" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52065804567" --jq .head_sha)" = 'd5092620f64c38ef707cf22b238028200b88358a'
+          test "$(gh api "$base/actions/runs/52065804567" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/17958647593" --jq .digest)" = 'sha256:b455404db1b751d4ee386d609439ec72dd2cba8a99804f688c5d67938d924c2e'
+          test "$(gh api "$base/actions/artifacts/17958541258" --jq .digest)" = 'sha256:7416b6b2f8920ddc0c99259f5deae51ede16bceac526e4955a7c6d989e6e81d1'
+          gh api "$base/releases" | jq -e 'length==0'
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.1")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.1 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.1/pragmata-android-0.1.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.1/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.1/pragmata-android-0.1-source.tar.gz)
+
+          Android 13 이상 ARM64 전용 비공식 첫 공개 버전입니다. 기존 PRAGMATA Native와 별도로 설치됩니다. 이전 저장 데이터가 있다면 먼저 백업하세요. 이 앱은 본인 소유의 게임 파일이 필요합니다.
+
+          ### 사용 방법
+
+          1. **게임 파일 선택**에서 게임을 열고 기기에서 준비가 끝나면 **게임 시작**을 누르세요. 지원 프로필은 0400C76024710000, v196608 기준입니다.
+          2. **시스템 → 바로 실행**을 켜면 다음에 앱을 새로 열 때 준비된 게임으로 들어갑니다.
+          3. 저장 후 사이드 메뉴에서 **런처**를 선택하면 설정으로 돌아갑니다. **종료**는 앱 전체를 닫습니다.
+          4. **데이터 → 로그 내보내기**에서 실행 기록을 공유할 수 있습니다.
+
+          ### 이번 버전
+
+          - 가로·세로 한국어 런처와 게임 사이드 메뉴, 게임 언어와 런처 언어 별도 설정
+          - 기본값은 최적화 프리셋, 720p 출력, GSR2 NEXT, 원본 30 FPS 상한, 프레임 생성 끄기, 성능 HUD 켜기
+          - Elden Native의 Vulkan 처리 방식을 참고해 텍스처·샘플러 정보를 준비하는 과정의 중복 쓰기 감소
+
+          720p는 기본 640 × 360 장면을 1280 × 720으로 확대하는 출력 모드입니다. Android 14 가상 기기에서 설치, 한국어 화면, FPS 설정 저장, 파일 선택기, 세로 전환을 검사했습니다. ARM64 빌드 및 Vulkan 데이터 비교도 통과했습니다. **Y700 4세대에서 실제 플레이, 30 FPS 유지 여부와 발열은 아직 측정하지 않았습니다.** 게임 데이터, 펌웨어, 암호화 키 및 외부 NPU 모델은 포함되어 있지 않습니다.
+
+          ### English
+
+          First stable release of this independent Android host. Requires an ARM64 device running Android 13+ and your own game files. It installs separately as dev.pragmata.zbes. Switch to English under 언어 → 런처 언어. Default settings target 30 real FPS with a reconstructed 720p output. Device performance and game compatibility need testing.
+
+          [Build and licenses](https://github.com/Zbes/pragmata-native/blob/0.1/BUILDING.md) · [Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) · [PRAGMATA Native](https://github.com/huseyinzol07/pragmata-native) · [Elden Native](https://github.com/0xm3trix/elden-native)
+          NOTES
+          gh release create 0.1 delivery/pragmata-android-0.1.apk delivery/pragmata-android-0.1-source.tar.gz --target d5092620f64c38ef707cf22b238028200b88358a --title 'PRAGMATA Android 0.1' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.1" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.1" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:938761c3f59c95befd7ad29a821340c1960f34e32b43d4042f556916e62843a0","sha256:f1082621f52ffe0dac8bfdb7943946c09253d33294a4157512b93849d4bf1ff9"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.1 --jq .object.sha)" = 'd5092620f64c38ef707cf22b238028200b88358a'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.1
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.1.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.1-source.tar.gz" -o /tmp/public.tar.gz
+          echo '938761c3f59c95befd7ad29a821340c1960f34e32b43d4042f556916e62843a0  /tmp/public.apk' | sha256sum -c -
+          echo 'f1082621f52ffe0dac8bfdb7943946c09253d33294a4157512b93849d4bf1ff9  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
