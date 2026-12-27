@@ -11,6 +11,7 @@ static int prg_q_target(const vka_shader *s) {
 
 
 #if defined(__ANDROID__)
+#include "prg_qload.h"
 static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
     if (!prg_q_target(s) || !s->lib || !s->lib->h || s->lib->differs ||
         s->e->local[0] != 256 || s->e->local[1] != 1 || s->e->local[2] != 1 ||
