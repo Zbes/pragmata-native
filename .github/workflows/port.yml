@@ -1,0 +1,111 @@
+name: Publish PRAGMATA Android 0.34
+on:
+  push:
+    branches: [build-0.34]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.34
+          run-id: 52119572001
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.34
+          run-id: 52118840014
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo 'ac2cdc767bd0e572609d658564169945eee9124fcac9cada71d80b45c2cf21fc  pragmata-android-0.34.apk' | sha256sum -c -
+          echo 'cf77f0c37ef9a829e83116af186bcde5adc807e07b1e2cc8c7cc5b2caf711453  pragmata-android-0.34-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.34.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.34.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='34' versionName='0.34'" /tmp/app
+          tar -tzf pragmata-android-0.34-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.34/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = '8f5593c3d31e0a568525bf80ed8d36f7336b3f5a'
+          test "$(gh api "$base/git/ref/heads/release/0.34" --jq .object.sha)" = '8f5593c3d31e0a568525bf80ed8d36f7336b3f5a'
+          test "$(gh api "$base/actions/runs/52119572001" --jq .head_sha)" = '1f4927fcdb8d16f46d490aec7634065c76c84d88'
+          test "$(gh api "$base/actions/runs/52119572001" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52118840014" --jq .head_sha)" = '8f5593c3d31e0a568525bf80ed8d36f7336b3f5a'
+          test "$(gh api "$base/actions/runs/52118840014" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/17980258243" --jq .digest)" = 'sha256:28f084442589c3714f0f14c37c4fcde9f42940c46ff52fa6d6803bbb63c9e095'
+          test "$(gh api "$base/actions/artifacts/17980112707" --jq .digest)" = 'sha256:1c20885471ca713e6b802c886430961594a101efccd6c44a446f02ebd52bdfcb'
+          test "$(gh api "$base/releases/latest" --jq .tag_name)" = "0.33"
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.34")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.34 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.34/pragmata-android-0.34.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.34/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.34/pragmata-android-0.34-source.tar.gz)
+
+          Android 13 이상 ARM64용입니다. 게임과 준비 작업을 마치고 **기존 0.33 위에 이 APK를 직접 설치**하세요. 이전 앱을 삭제하거나 게임 파일과 셰이더 캐시를 지울 필요가 없습니다.
+
+          ### 앱에서 업데이트하기
+
+          0.34부터 **시스템 → 업데이트 확인**에서 새 정식 버전을 찾습니다. 새 버전이 있을 때 **다운로드 → 설치**를 누르면 Android에서 설치를 확인할 수 있습니다. 처음에 권한 안내가 나오면 이 앱의 설치를 허용하고 돌아와 **설치**를 다시 누르세요.
+
+          다운로드 크기, SHA-256, 앱 ID, 버전과 배포 서명을 확인합니다. 업데이트 확인 시 게임 데이터나 로그를 보내지 않습니다.
+
+          ### 시스템 퀄컴 드라이버
+
+          0.33 기본 변환으로 첫 계산 셰이더가 컴파일됐지만, 이후 같은 드라이버 오류가 다시 발생했습니다. 대체 변환은 동기화 명령 수가 달라져 검증에 실패했습니다.
+
+          - 고정 64레인 퀄컴 기기에서 지원하지 않는 32레인 정수 연산을 처리하는 범위를 다른 계산·픽셀 셰이더와 실행 중 생성되는 변형까지 넓혔습니다. 지원하지 않는 형태는 오류를 기록하고 해당 모듈 생성을 중단합니다.
+          - 대체 변환이 검증에 실패하면 처음 입력으로 기본 변환을 다시 시도합니다.
+          - 컴파일 시작과 완료를 작업 번호와 스레드별로 기록합니다. 설치된 셰이더 원본과 기존 캐시 저장 방식을 유지합니다.
+
+          **그래픽 → GPU 드라이버 → 시스템**을 고르고 **세부 조정 → 퀄컴 호환 모드 → 기본 변환**으로 먼저 실행하세요. 계속 종료되면 다시 열어 **데이터 → Google Drive로 로그 전송**으로 기록을 보낸 뒤, 플레이할 때는 기존에 작동한 Turnip을 사용하세요.
+
+          ### 검증 범위
+
+          ARM64 빌드, 합성 셰이더와 Vulkan 테스트, 업데이트 파일 검사 규칙, Android 14 가상 기기에서 0.33 덮어 설치와 신규 설치, 업데이트 창과 로그 내보내기를 확인했습니다. 추후 정식 버전으로 앱 안에서 설치를 끝내는 과정과 Y700 실기에서의 충돌 해소 여부는 추가 확인이 필요합니다. 원작 540p → 1080p 설정과 30 FPS 목표는 그대로입니다. 게임 파일, 키, 펌웨어, Lossless.dll은 포함하지 않습니다.
+
+          ### English
+
+          Install manually over 0.33. For subsequent releases, use **System → Check for updates** to download and verify an APK, then confirm installation in Android. On the stock Qualcomm driver try **Standard** first. The compatibility path now handles additional clustered compute and fragment operations and retries Standard after a rejected Alternate pass. Compile tracing helps locate subsequent failures. Keep using Turnip if startup fails. Stability and FPS on real devices and the full in-app upgrade to a future version remain unverified.
+
+          [Build and licenses](https://github.com/Zbes/pragmata-native/blob/0.34/BUILDING.md) · [Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) · [PRAGMATA Native](https://github.com/huseyinzol07/pragmata-native) · [Elden Native](https://github.com/0xm3trix/elden-native)
+          NOTES
+          gh release create 0.34 delivery/pragmata-android-0.34.apk delivery/pragmata-android-0.34-source.tar.gz --target 8f5593c3d31e0a568525bf80ed8d36f7336b3f5a --title 'PRAGMATA Android 0.34' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.34" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.34" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:ac2cdc767bd0e572609d658564169945eee9124fcac9cada71d80b45c2cf21fc","sha256:cf77f0c37ef9a829e83116af186bcde5adc807e07b1e2cc8c7cc5b2caf711453"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.34 --jq .object.sha)" = '8f5593c3d31e0a568525bf80ed8d36f7336b3f5a'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.34
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.34.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.34-source.tar.gz" -o /tmp/public.tar.gz
+          echo 'ac2cdc767bd0e572609d658564169945eee9124fcac9cada71d80b45c2cf21fc  /tmp/public.apk' | sha256sum -c -
+          echo 'cf77f0c37ef9a829e83116af186bcde5adc807e07b1e2cc8c7cc5b2caf711453  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
