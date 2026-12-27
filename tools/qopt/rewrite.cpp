@@ -30,8 +30,9 @@ struct Counts {
 extern "C" __attribute__((visibility("default")))
 int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
                     uint32_t** output, size_t* words, char* msg, size_t cap) {
-    if (!input || n<5 || n>(lower==2 ? 1048576u : 65536u) || !output || !words || !msg || cap<2) return -1;
+    if (!output || !words || !msg || cap<2) return -1;
     *output=nullptr; *words=0; msg[0]=0;
+    if (!input || n<5 || n>(lower==2 ? 1048576u : lower==3 ? 393216u : 65536u)) return -1;
     try {
         auto report=[&](spv_message_level_t level,const char*,const spv_position_t& at,const char* why) {
             if (level<=SPV_MSG_ERROR) snprintf(msg,cap,"at %zu %.150s",at.index,why?why:"invalid");
@@ -44,6 +45,9 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
         Counts before, after;
         before.scan(v);
         int changed=0;
+        // Large compute programs use only the standard local passes. Leave
+        // any cluster capability to the existing, device-gated final hook.
+        if (lower==3 && (before.cluster || alternate)) return 0;
         if (lower && before.cluster) {
             changed=prg_lower_clusters(v);
             if (changed<=0 || !validator.Validate(v)) {
@@ -80,6 +84,7 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
         snprintf(msg,cap,"cluster=%u lowered=%d loads=%u/%u stores=%u/%u phi=%u/%u branches=%u/%u barriers=%u/%u atomics=%u/%u",
             before.cluster,changed?changed-1:0,before.loads,after.loads,before.stores,after.stores,
             before.phi,after.phi,before.branches,after.branches,before.barrier,after.barrier,before.atomic,after.atomic);
+        if (lower==3 && (after.branches != before.branches || out.size()>n)) return 0;
         if ((lower && after.cluster) || after.barrier!=before.barrier || after.atomic!=before.atomic) return -5;
         if (out.size()==n && !memcmp(input,out.data(),n*sizeof(uint32_t))) return 0;
         auto data=static_cast<uint32_t*>(malloc(out.size()*sizeof(uint32_t)));

@@ -1,10 +1,10 @@
-# Building PRAGMATA Android 0.34
+# Building PRAGMATA Android 0.35
 
 This is an Android host, launcher and on-device preparation toolchain. No game files or device secrets are required to build it.
 
 ## Sources
 
-This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.34 release](https://github.com/Zbes/pragmata-native/releases/tag/0.34) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
+This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.35 release](https://github.com/Zbes/pragmata-native/releases/tag/0.35) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
 
 The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https://github.com/0xm3trix/elden-native/commit/4b27fa280a5610ec08bc937db817cd44bc2e2103) to this host. Descriptor bytes, including padding and overlapping image slots, are checked against the previous implementation. No Elden-specific shader, memory layout or thermal policy is applied.
 
@@ -13,7 +13,7 @@ The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https:
 Use Linux, JDK 17, Android API 36, Build Tools 35 and 36, NDK 28.2.13676358, CMake 3.22.1, Ninja, zsh, .NET SDK 10 and Python 3.14. Set ANDROID_HOME to the SDK and put its command-line tools on PATH. Install packages listed in the Android workflow. Use a fresh, writable folder for each build.
 
 ```sh
-git clone --branch 0.34 https://github.com/Zbes/pragmata-native.git
+git clone --branch 0.35 https://github.com/Zbes/pragmata-native.git
 cd pragmata-native
 git clone https://github.com/KintsugiVK/pragmata-android-lab.git runtime
 git -C runtime checkout --detach 9cdb99244787d919b218b8ffdb1dc5939e2636f7
@@ -29,6 +29,10 @@ python3 tools/check_save.py runtime
 python3 tools/check_trace.py runtime
 python3 tools/check_qmodule.py runtime
 python3 tools/check_update.py runtime
+python3 tools/check_softmap.py runtime
+python3 tools/check_gmem.py runtime
+python3 tools/check_retry.py runtime
+python3 tools/check_protect.py runtime
 bash tools/qopt/test.sh
 bash tools/qopt/sources.sh
 gcc -std=c11 -I runtime tools/test_profiles.c -lm -o /tmp/prg-host && /tmp/prg-host
@@ -49,15 +53,17 @@ Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-ru
 
 `tools/drive_smoke.py` runs after the signed upgrade and clean-install test on an empty Android 14 Actions emulator. It uses synthetic logs and a local Android document provider. It tests the picker, process restart, replacement with a shorter log, cancellation and recovery. Google account sign-in, cloud sync and real gameplay require device testing.
 
-## 0.34 checks
+## 0.35 checks
 
 The Android build compiles an isolated ARM64 helper from the Khronos SPIRV-Tools and SPIRV-Headers sources at the Vulkan SDK 1.4.363.0 commits in `tools/qopt/sources.sh`. The combined source includes both dependencies in `runtime/prg-deps`. The APK includes their licenses. Use a Linux x86-64 host with g++ and spirv-tools (including the static optimizer library) for the synthetic shader tests.
 
 The targeted compute module still has a key-specific optimization pass. If the alternate pass fails validation, the original input is retried with standard passes. The final VkShaderModule hook also handles compute and fragment variants declaring GroupNonUniformClustered on the stock Qualcomm safe path, only for fixed width 64 with basic and arithmetic support and no native clustered operations. It validates both forms and lowers only supported 32-lane integer reductions, retaining the original IDs. A rejected conversion aborts module creation on this path. A matching compile begin/end sequence number and thread ID identify which calls returned. An unmatched entry is a lead, not a diagnosis.
 
-The in-app updater accepts only stable Zbes/pragmata-native releases with an exact tag, APK URL, SHA-256 and pinned release certificate. The host tests exercise the version and verification rules. The signed Android smoke test opens and cancels the update dialog, and checks in-place installation over 0.33 and a clean installation. End-to-end installation from inside 0.34 requires a newer signed release.
+The in-app updater accepts only stable Zbes/pragmata-native releases with an exact tag, APK URL, SHA-256 and pinned release certificate. The host tests exercise the version and verification rules. The signed Android smoke test opens and cancels the update dialog, and checks in-place installation over 0.34 and a clean installation.
 
- Inspect `PRG QCOM SAFE rewrite` for the mode, input/output word counts and transformations. A successful Vulkan pipeline logs `compute end` with result 0. A validated shader is not a guarantee of driver compatibility. Report the mode and log if the device still exits. Turnip uses a separate path. Compare the last pipeline save and next launch's prewarm counts with the same driver and settings. A processed checkpoint only means that the save worker handled the request. Check actual writes and any I/O errors too.
+On stock Qualcomm with no native sparse aliasing, check for `PRG QCOM SAFE software mapping`, nonzero virtual GMEM ranges and successful bindings. The fallback retains the validated page table. Single Vulkan buffer bindings still need contiguous physical storage. A full address table, an invalid range or a failed native bind must remain observable. Compare skipped draw counts at the same point in the game. The two compute keys that returned VK_ERROR_UNKNOWN in 0.34 get a guarded standard rewrite and one retry with driver optimization disabled if that error recurs. Alternate mode leaves those two programs intact and records GPU progress when possible. Extra synchronization can change timing.
+
+Inspect `PRG QCOM SAFE rewrite` for the mode, input/output word counts and transformations. A successful Vulkan pipeline logs `compute end` with result 0. A validated shader is not a guarantee of driver compatibility. Report the mode and log if the device still exits. Turnip uses a separate path. Compare the last pipeline save and next launch's prewarm counts with the same driver and settings. A processed checkpoint only means that the save worker handled the request. Check actual writes and any I/O errors too.
 
 
 Run `python3 tools/check_qshader.py runtime` and `python3 tools/check_prg32.py runtime` after applying the patch set. The latter exercises the guard from the production frame generator and validates compute shader transformations on x86-64 and AArch64. Verify `[PRG-HD] evaluated: 960x540 -> 1280x720` and a fitted 1920x1080 image. `[PRG-CS]` reports the active driver path and actual folds. A zero count means the shader did not match. No GPU time saving is assumed.

@@ -119,7 +119,7 @@ if len(sys.argv) == 3:
     assert sh("pm", "list", "packages", "-U", PKG) == uid
     start()
     wait("40 FPS", "540p → 1080p", "GSR2 NEXT", "SGSR 1", "조작·언어", "데이터", "시스템", PICK)
-    print("PASS: 0.33 to 0.34 in-place upgrade retained UID, language and 40 FPS")
+    print("PASS: 0.34 to 0.35 in-place upgrade retained UID, language and 40 FPS")
     # This device is disposable and contains no game data.
     assert sh("pm", "uninstall", PKG) == "Success"
 install = adb("install", "-t", sys.argv[1], timeout=150)

@@ -1,0 +1,12 @@
+{
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "static void cs_build(gval *g, vka_shader *cs, const vka_layout *lay, VkShaderModule csm, uint64_t umask, uint64_t smask, int prewarm, int async) {",
+      "// Two synchronous stock-driver compiles returned VK_ERROR_UNKNOWN on Adreno 830.\n// Keep both attempts in one build scope. The retry changes only optimization\n// policy and bypasses the application pipeline cache. Preserve all stage state.\nstatic VkResult prg_q_retry_compute(VkResult first, const vka_shader *cs,\n                                    const VkComputePipelineCreateInfo *ci,\n                                    VkPipeline *out, int prewarm, int async) {\n    if (first != VK_ERROR_UNKNOWN || !V.prg_qcom_safe || prewarm || async ||\n        V.driver_id != VK_DRIVER_ID_QUALCOMM_PROPRIETARY || V.props.vendorID != 0x5143u ||\n        (cs->key != UINT64_C(0x9afa34b0c2072bfb) && cs->key != UINT64_C(0x6e3e1db38660f8b5)) ||\n        cs->memu || cs->memu_w64 || !cs->e || cs->e->key != cs->key || cs->e->stage != DMSH_VK_STAGE_CS ||\n        ci->stage.stage != VK_SHADER_STAGE_COMPUTE_BIT || *out != VK_NULL_HANDLE ||\n        (ci->flags & VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT))\n        return first;\n    VkComputePipelineCreateInfo retry = *ci;\n    retry.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;\n    VLOG(\"PRG QCOM SAFE retry begin key=%016llx first=%d flags=%#x->%#x no app cache\",\n         (unsigned long long)cs->key, (int)first, (unsigned)ci->flags, (unsigned)retry.flags);\n    uint64_t t = now_ns();\n    VkResult result = vk.vkCreateComputePipelines(V.dev, VK_NULL_HANDLE, 1, &retry, NULL, out);\n    VLOG(\"PRG QCOM SAFE retry end key=%016llx result=%d %.1f ms\",\n         (unsigned long long)cs->key, (int)result, (now_ns() - t) / 1e6);\n    return result;\n}\nstatic void cs_build(gval *g, vka_shader *cs, const vka_layout *lay, VkShaderModule csm, uint64_t umask, uint64_t smask, int prewarm, int async) {"
+    ],
+    [
+      "        r = vk.vkCreateComputePipelines(V.dev, cache, 1, &ci, NULL, &p);\n        build_end(bs);",
+      "        r = vk.vkCreateComputePipelines(V.dev, cache, 1, &ci, NULL, &p);\n        if (r == VK_ERROR_UNKNOWN) r = prg_q_retry_compute(r, cs, &ci, &p, prewarm, async);\n        build_end(bs);"
+    ]
+  ]
+}

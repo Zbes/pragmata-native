@@ -1,0 +1,18 @@
+{
+  "dm/gfx/vk_android/vka_dev.c": [
+    [
+      "    VkPhysicalDeviceDriverProperties pdr0 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};",
+      "    VkPhysicalDeviceDescriptorIndexingProperties prg_di = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_PROPERTIES};\n    VkPhysicalDeviceDriverProperties pdr0 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES, .pNext = &prg_di};"
+    ],
+    [
+      "    int want_rob_buf = VKA_ENV(\"DM_VK_ROBUST_BUF\", 0) != 0;\n    if (!want_rob_buf) { f2.features.robustBufferAccess = VK_FALSE; frob.robustBufferAccess2 = VK_FALSE; }",
+      "    // PRG buffer guard: decide before vkCreateDevice, before V.driver_id is set.\n    // The selected custom driver may have silently fallen back to Qualcomm.\n    const char *prg_safe = getenv(\"DM_PRG_QCOM_SAFE\"), *prg_drv = getenv(\"DM_VK_DRIVER\");\n    const int prg_stock = prg_safe && !strcmp(prg_safe, \"1\") &&\n        (!prg_drv || !*prg_drv || !strcmp(prg_drv, \"system\")) && !vka_driver_tag() &&\n        pp0.properties.vendorID == 0x5143u && pdr0.driverID == VK_DRIVER_ID_QUALCOMM_PROPRIETARY;\n    int want_rob_buf = VKA_ENV(\"DM_VK_ROBUST_BUF\", prg_stock) != 0;\n    if (prg_stock) {\n        // VUID-VkDeviceCreateInfo-robustBufferAccess-10247. Preserve all enabled\n        // descriptor features. The descriptor-buffer encoder assumes ordinary strides.\n        const int uab = f12.descriptorBindingUniformBufferUpdateAfterBind ||\n            f12.descriptorBindingStorageBufferUpdateAfterBind ||\n            f12.descriptorBindingUniformTexelBufferUpdateAfterBind ||\n            f12.descriptorBindingStorageTexelBufferUpdateAfterBind;\n        const int compatible = !uab || prg_di.robustBufferAccessUpdateAfterBind;\n        want_rob_buf = want_rob_buf && f2.features.robustBufferAccess && compatible && !V.desc_buf;\n        VLOG(\"PRG QCOM SAFE robust=%d supported=%u bufferUAB=%d compatible=%d descriptorBuffer=%d\",\n             want_rob_buf, f2.features.robustBufferAccess, uab, compatible, (int)V.desc_buf);\n    }\n    if (!want_rob_buf) { f2.features.robustBufferAccess = VK_FALSE; frob.robustBufferAccess2 = VK_FALSE; }\n    // End PRG buffer guard."
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "        const char *e = getenv(\"DM_VK_CRUMBS\"); int lv = e && *e ? atoi(e) : 0;",
+      "        // Extra barriers and serialization are for the stock alternate diagnostic run only.\n        const char *e = getenv(\"DM_VK_CRUMBS\"), *alt = getenv(\"DM_PRG_QCOM_ALT\");\n        int lv = e && *e ? atoi(e) : (V.prg_qcom_safe && alt && !strcmp(alt, \"1\") ? 2 : 0);"
+    ]
+  ]
+}

@@ -427,8 +427,8 @@ final class PragmaHome extends LinearLayout {
     }
     private void detail() {
         choose(l("퀄컴 호환 모드","Qualcomm compatibility"),
-                l("기본 드라이버로 시작할 때 종료되면 대체 변환을 시도하세요. Turnip에는 영향을 주지 않습니다.",
-                  "If the stock driver exits during startup, try the alternate shader pass. Turnip is unaffected."),
+                l("시스템 드라이버는 기본 변환을 권장합니다. 화면이 비거나 종료되면 대체 변환으로 다시 실행하세요. GPU 진단 기록으로 느려질 수 있습니다. Turnip에는 적용되지 않습니다.",
+                  "Use Standard with the stock driver. If the screen is blank or the app exits, try Alternate. GPU diagnostics may slow it down. Turnip is unaffected."),
                 ko?new String[]{"기본 변환","대체 변환","사용 안 함"}:new String[]{"Standard","Alternate","Disabled"},
                 ()->PragmaProfile.compilerMode(a),i->PragmaProfile.compilerMode(a,i));
         toggle(l("셰이더 준비 대기","Wait for shaders"),

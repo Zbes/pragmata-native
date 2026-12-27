@@ -1,0 +1,98 @@
+{
+  "dm/gfx/nvn/hle_nvn.c": [
+    [
+      "uint64_t nvn_sparse_gen(void) { return atomic_load(&g_vp_gen); }",
+      "uint64_t nvn_sparse_gen(void) { return atomic_load(&g_vp_gen); }\n#if defined(__ANDROID__)\n#include \"../vk_android/prg_sparse_gmem.h\"\n#endif"
+    ]
+  ],
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "int vka_gpu_addr(uint64_t addr, uint64_t len, VkBuffer *buf, VkDeviceSize *off);",
+      "int vka_gpu_addr(uint64_t addr, uint64_t len, VkBuffer *buf, VkDeviceSize *off);\nint prg_vp_soft(void);\nstatic inline int prg_gpu_range(uint64_t addr, uint64_t len, VkBuffer *b, VkDeviceSize *o) {\n    if (V.prg_qcom_safe && prg_vp_soft()) return len <= UINT64_MAX - addr && vka_gpu_addr(addr, len, b, o);\n    return vka_addr(addr, len, b, o, NULL);\n}\nstatic inline uint64_t prg_gpu_run(uint64_t addr, uint64_t len, VkBuffer *b, VkDeviceSize *o) {\n    if (V.prg_qcom_safe && prg_vp_soft()) return vka_gpu_addr_run(addr, len, b, o);\n    return vka_addr_run(addr, len, b, o);\n}"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "uint64_t vka_mem_gen(void);",
+      "uint64_t vka_mem_gen(void);\nuint64_t nvn_sparse_gen(void);\nint prg_sparse_table(uint64_t *, uint64_t *, uint64_t *, int, int, int *);\nstatic uint64_t prg_vp_epoch(void) { return V.prg_qcom_safe && prg_vp_soft() ? nvn_sparse_gen() : 0; }\nstatic uint64_t prg_gm_epoch, prg_vb_epoch;"
+    ],
+    [
+      "    uint64_t gen = vka_mem_gen();\n    if (g_drv_memo && g_gm.valid && g_gm.gen == gen)",
+      "    uint64_t gen = vka_mem_gen(), vp = prg_vp_epoch();\n    if (g_drv_memo && g_gm.valid && g_gm.gen == gen && prg_gm_epoch == vp)"
+    ],
+    [
+      "    int k = vka_mem_chunks(lo, hi, bda, DMSH_GMEM_MAP_ENTRIES - 1);\n    for (int i = 0; i < k && i + 1 < DMSH_GMEM_MAP_ENTRIES; i++)",
+      "    int k = vka_mem_chunks(lo, hi, bda, DMSH_GMEM_MAP_ENTRIES - 1);\n    if (vp) {\n        int limited = 0, physical = k;\n        k = prg_sparse_table(lo, hi, bda, k, DMSH_GMEM_MAP_ENTRIES - 1, &limited);\n        if (limited) VRED_ONCE(\"PRG QCOM GMEM table full: excess virtual ranges unavailable\");\n        static int reports;\n        if (k > physical && reports++ < 4)\n            VLOG(\"PRG QCOM GMEM physical=%d virtual=%d generation=%llu\", physical, k-physical, (unsigned long long)vp);\n    }\n    prg_gm_epoch = vp;\n    for (int i = 0; i < k && i + 1 < DMSH_GMEM_MAP_ENTRIES; i++)"
+    ],
+    [
+      "    uint64_t mg = vka_mem_gen();",
+      "    uint64_t mg = vka_mem_gen(), vp = prg_vp_epoch();"
+    ],
+    [
+      "VBC.mg == mg) { g_vb_kept++",
+      "VBC.mg == mg && prg_vb_epoch == vp) { g_vb_kept++"
+    ],
+    [
+      "VBC.mg = mg;",
+      "VBC.mg = mg; prg_vb_epoch = vp;"
+    ],
+    [
+      "    int ok = vka_addr(addr, n, NULL, NULL, NULL) ? (memcpy(out, (const void *)(uintptr_t)addr, n), 1) : !plat_mem_read(addr, out, n);",
+      "    int nvn_sparse_alias(uint64_t, uint64_t);\n    uint64_t nvn_sparse_copy(const void *, void *, uint64_t, uint64_t);\n    if (n > UINT64_MAX - addr) return 0;\n    int ok;\n    if (vka_addr(addr, n, NULL, NULL, NULL)) {\n        memcpy(out, (const void *)(uintptr_t)addr, n); ok = 1;\n    } else if (V.prg_qcom_safe && prg_vp_soft() && nvn_sparse_alias(addr, addr+n)) {\n        ok = !nvn_sparse_copy(NULL, out, addr, n);\n    } else ok = !plat_mem_read(addr, out, n);"
+    ],
+    [
+      "vka_addr(ind, (uint64_t)(n - 1) * st + rec, b, o, NULL)",
+      "prg_gpu_range(ind, (uint64_t)(n - 1) * st + rec, b, o)"
+    ],
+    [
+      "vka_addr(cnt, 4, cb, co, NULL)",
+      "prg_gpu_range(cnt, 4, cb, co)"
+    ],
+    [
+      "vka_addr(ind + (uint64_t)i * st, indexed ? 20 : 16, &b, &o, NULL)",
+      "prg_gpu_range(ind + (uint64_t)i * st, indexed ? 20 : 16, &b, &o)"
+    ],
+    [
+      "vka_addr(ind, 16, &b, &o, NULL)",
+      "prg_gpu_range(ind, 16, &b, &o)"
+    ],
+    [
+      "vka_addr(ind, 20, &b, &o, NULL)",
+      "prg_gpu_range(ind, 20, &b, &o)"
+    ],
+    [
+      "vka_addr(dp->ind, 12, &ib, &io, NULL)",
+      "prg_gpu_range(dp->ind, 12, &ib, &io)"
+    ],
+    [
+      "vka_addr_run(dst + done, sz - done, &b, &o)",
+      "prg_gpu_run(dst + done, sz - done, &b, &o)"
+    ],
+    [
+      "vka_addr_run(dst + done, n - done, &b, &o)",
+      "prg_gpu_run(dst + done, n - done, &b, &o)"
+    ],
+    [
+      "vka_addr_run(addr, size, &b, &o)",
+      "prg_gpu_run(addr, size, &b, &o)"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "vka_addr(inds[k], 8, &b, &o, NULL)",
+      "prg_gpu_range(inds[k], 8, &b, &o)"
+    ],
+    [
+      "vka_addr(ind, 12, b, o, NULL)",
+      "prg_gpu_range(ind, 12, b, o)"
+    ],
+    [
+      "vka_addr(inds[k], 16, &b, &o, NULL)",
+      "prg_gpu_range(inds[k], 16, &b, &o)"
+    ],
+    [
+      "vka_addr(c->src, span, &b, &o, NULL)",
+      "prg_gpu_range(c->src, span, &b, &o)"
+    ]
+  ]
+}

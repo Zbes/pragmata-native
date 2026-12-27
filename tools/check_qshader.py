@@ -93,7 +93,16 @@ int main(int argc, char **argv) {
     assert(prg_q_target(&s) && prg_q_variant(&s)==DMSH_VK_MOD_SHUFFLE_LDS);
     assert(strstr(msg, "variant=LDS") && strstr(msg, "local=16x16x1"));
     V.prg_qcom_safe=0; assert(!prg_q_target(&s)); V.prg_qcom_safe=1;
+    assert(!prg_q_large(&s));
     s.key++; assert(!prg_q_target(&s)); s.key--;
+    uint64_t original_key = s.key;
+    s.key=e.key=UINT64_C(0x9afa34b0c2072bfb);
+    assert(prg_q_large(&s) && !prg_q_target(&s));
+    V.prg_qcom_safe=0; assert(!prg_q_large(&s)); V.prg_qcom_safe=1;
+    s.key=e.key=UINT64_C(0x6e3e1db38660f8b5);
+    assert(prg_q_large(&s) && !prg_q_target(&s));
+    e.stage=DMSH_VK_STAGE_FS; assert(!prg_q_large(&s)); e.stage=DMSH_VK_STAGE_CS;
+    s.key=e.key=original_key;
     e.stage=DMSH_VK_STAGE_FS; assert(!prg_q_target(&s)); e.stage=DMSH_VK_STAGE_CS;
     e.shared++; assert(!prg_q_target(&s)); e.shared--;
     e.mod_count=1; assert(prg_q_variant(&s)==DMSH_VK_MOD_BASE); e.mod_count=2;

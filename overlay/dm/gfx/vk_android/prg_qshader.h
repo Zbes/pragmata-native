@@ -10,8 +10,31 @@ static int prg_q_target(const vka_shader *s) {
 }
 
 
+// Two large compute programs failed pipeline creation on Adreno 830.
+// Keep the first shader's full-wave and LDS workarounds strictly separate.
+static int prg_q_large(const vka_shader *s) {
+    return V.prg_qcom_safe && s->e && s->e->key == s->key && s->e->stage == DMSH_VK_STAGE_CS &&
+           (s->key == UINT64_C(0x9afa34b0c2072bfb) || s->key == UINT64_C(0x6e3e1db38660f8b5));
+}
+
 #if defined(__ANDROID__)
 #include "prg_qload.h"
+static void prg_q_simplify(const vka_shader *s, uint32_t **w, size_t *bytes) {
+    if (!prg_q_large(s) || !s->lib || !s->lib->h || s->lib->differs || !*w ||
+        (*bytes & 3) || V.props.apiVersion < VK_API_VERSION_1_3) return;
+    const char *alt = getenv("DM_PRG_QCOM_ALT");
+    if (alt && !strcmp(alt, "1")) return; // keep original for the diagnostic run
+    pthread_once(&prg_load_once, prg_q_load);
+    if (!prg_rewrite) return;
+    size_t n = *bytes / 4, count = 0;
+    uint32_t *out = NULL;
+    char msg[256] = "";
+    const int r = prg_rewrite(*w, n, 3, 0, &out, &count, msg, sizeof msg);
+    VLOG("PRG QCOM SAFE large key=%016llx status=%d words=%zu->%zu %s",
+         (unsigned long long)s->key, r, n, count, msg);
+    if (r != 1 || !out || count < 5 || count > n) { free(out); return; }
+    free(*w); *w = out; *bytes = count * 4;
+}
 static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
     if (!prg_q_target(s) || !s->lib || !s->lib->h || s->lib->differs ||
         s->e->local[0] != 256 || s->e->local[1] != 1 || s->e->local[2] != 1 ||
@@ -42,6 +65,7 @@ static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
     return 1;
 }
 #else
+static void prg_q_simplify(const vka_shader *s, uint32_t **w, size_t *bytes) {}
 static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) { return 0; }
 #endif
 

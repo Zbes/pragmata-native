@@ -10,7 +10,7 @@
     ],
     [
       "    return w;\n}\n\n// Check the secondary variant before publishing any layout.",
-      "    if (w && prg_q_target(s) && m->variant == DMSH_VK_MOD_BASE && !prg_q_rebuild(s, &w, nb)) prg_q_base(&w, nb);\n    return w;\n}\n\n// Check the secondary variant before publishing any layout."
+      "    if (w && prg_q_target(s) && m->variant == DMSH_VK_MOD_BASE && !prg_q_rebuild(s, &w, nb)) prg_q_base(&w, nb);\n    if (w && m->variant == DMSH_VK_MOD_BASE && prg_q_large(s)) prg_q_simplify(s, &w, nb);\n    return w;\n}\n\n// Check the secondary variant before publishing any layout."
     ],
     [
       "void vka_shader_module_id_hook(void) {",
