@@ -15,8 +15,8 @@ int main(int argc, char **argv) {
     f.read(reinterpret_cast<char*>(v.data()),bytes); assert(f);
     std::vector<uint32_t> original=v;
     char msg[256]; size_t n=0; uint32_t *result=nullptr;
-    for (int alt : {0,1}) {
-        int r=prg_spv_rewrite(v.data(),v.size(),1,alt,&result,&n,msg,sizeof msg);
+    for (int alt : {0,1,2}) {
+        int r=prg_spv_rewrite(v.data(),v.size(),alt==2?2:1,alt==1,&result,&n,msg,sizeof msg);
         std::cerr<<r<<" "<<msg<<"\n";
         assert(r==1 && v==original && result && n);
         std::vector<uint32_t> out(result,result+n); free(result);
@@ -48,5 +48,17 @@ for op in IAdd UMax UMin BitwiseAnd BitwiseOr BitwiseXor SMin SMax; do
     spirv-as --target-env vulkan1.3 "$tmp/in.asm" -o "$tmp/in.spv"
     spirv-val --target-env vulkan1.3 "$tmp/in.spv"
     "$tmp/qopt" "$tmp/in.spv"
+    for input in existing added; do
+        sed -e 's/GLCompute/Fragment/' -e 's/LocalSize 256 1 1/OriginUpperLeft/' \
+            -e '/OpDecorate %local BuiltIn/c OpDecorate %local Flat' "$tmp/in.asm" > "$tmp/fs.asm"
+        if [[ "$input" == existing ]]; then
+            sed -i '/OpDecorate %local Flat/a OpDecorate %local BuiltIn SubgroupLocalInvocationId' "$tmp/fs.asm"
+        else
+            sed -i '/OpDecorate %local Flat/a OpDecorate %local Location 0' "$tmp/fs.asm"
+        fi
+        spirv-as --target-env vulkan1.3 "$tmp/fs.asm" -o "$tmp/fs.spv"
+        spirv-val --target-env vulkan1.3 "$tmp/fs.spv"
+        "$tmp/qopt" "$tmp/fs.spv"
+    done
 done
-echo "PASS: validated Qualcomm standard and alternate rewrites for eight integer operations, rejecting malformed and unsupported input"
+echo "PASS: validated Qualcomm compute/fragment standard, alternate and cluster-only rewrites for eight integer operations, rejecting malformed and unsupported input"

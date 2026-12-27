@@ -119,7 +119,7 @@ if len(sys.argv) == 3:
     assert sh("pm", "list", "packages", "-U", PKG) == uid
     start()
     wait("40 FPS", "540p → 1080p", "GSR2 NEXT", "SGSR 1", "조작·언어", "데이터", "시스템", PICK)
-    print("PASS: 0.32 to 0.33 in-place upgrade retained UID, language and 40 FPS")
+    print("PASS: 0.33 to 0.34 in-place upgrade retained UID, language and 40 FPS")
     # This device is disposable and contains no game data.
     assert sh("pm", "uninstall", PKG) == "Success"
 install = adb("install", "-t", sys.argv[1], timeout=150)
@@ -220,6 +220,13 @@ tap(ui, "시스템")
 ui = wait("바로 실행", "실행 설정 초기화", "업데이트 확인", "데이터")
 assert "앱 상세 설정" not in ui
 screen("system")
+tap(ui, "업데이트 확인")
+wait("앱 업데이트")
+screen("update")
+sh("input", "keyevent", "KEYCODE_BACK")
+ui = wait("바로 실행", "업데이트 확인", "데이터")
+assert "앱 업데이트" not in ui
+print("PASS: in-app update dialog and return to System")
 tap(ui, "데이터")
 ui = wait("폴더에서 추가", "Google Drive로 로그 전송", "로그 내보내기", PICK, "그래픽")
 assert "게임 관리" not in ui

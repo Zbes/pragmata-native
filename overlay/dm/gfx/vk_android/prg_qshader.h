@@ -11,18 +11,6 @@ static int prg_q_target(const vka_shader *s) {
 
 
 #if defined(__ANDROID__)
-#include <dlfcn.h>
-#include <pthread.h>
-
-typedef int (*prg_rewrite_fn)(const uint32_t *, size_t, int, int, uint32_t **, size_t *, char *, size_t);
-static prg_rewrite_fn prg_rewrite;
-static pthread_once_t prg_load_once = PTHREAD_ONCE_INIT;
-static void prg_q_load(void) {
-    // Keep the C ABI loaded for any later shader rebuild on another worker.
-    void *handle = dlopen("libprg_spv.so", RTLD_NOW | RTLD_LOCAL);
-    if (handle) prg_rewrite = (prg_rewrite_fn)dlsym(handle, "prg_spv_rewrite");
-    if (!prg_rewrite) VRED("PRG QCOM SAFE optimizer unavailable: %s", dlerror());
-}
 static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
     if (!prg_q_target(s) || !s->lib || !s->lib->h || s->lib->differs ||
         s->e->local[0] != 256 || s->e->local[1] != 1 || s->e->local[2] != 1 ||
@@ -40,6 +28,14 @@ static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
     int r = prg_rewrite(*w, n, lower, alt, &out, &count, msg, sizeof msg);
     VLOG("PRG QCOM SAFE rewrite key=%016llx mode=%s status=%d words=%zu->%zu %s",
          (unsigned long long)s->key, alt ? "scalar" : "ssa", r, n, count, msg);
+    // 0.33 alternate inlining duplicated six barriers into thirteen. Keep the
+    // guard and retry the original input through the proven standard passes.
+    if (alt && r < 0) {
+        free(out); out = NULL; count = 0;
+        r = prg_rewrite(*w, n, lower, 0, &out, &count, msg, sizeof msg);
+        VLOG("PRG QCOM SAFE retry key=%016llx mode=ssa status=%d words=%zu->%zu %s",
+             (unsigned long long)s->key, r, n, count, msg);
+    }
     if (r != 1 || !out || count < 5) { free(out); return 0; }
     free(*w); *w = out; *bytes = count * 4;
     return 1;

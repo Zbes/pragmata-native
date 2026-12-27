@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-// Validated compute modules only. Caller guarantees one fixed 64-lane subgroup
+// Validated compute and fragment modules only. Caller guarantees one fixed 64-lane subgroup
 // size and GroupNonUniformArithmetic support. Never change the stored library.
 static int prg_lower_clusters(std::vector<uint32_t>& w) {
     using U = uint32_t;
@@ -31,7 +31,7 @@ static int prg_lower_clusters(std::vector<uint32_t>& w) {
         if (!types && op >= 19 && op <= 39) types = i;
         if (!functions && op == 54) functions = i;
         if (op == 15) {
-            if (n < 4 || p[1] != 5 || entry) return -1;
+            if (n < 4 || (p[1] != 5 && p[1] != 4) || entry) return -1;
             entry = i;
         } else if (op == 71 && n == 4 && p[2] == 11 && p[3] == 41) {
             if (lane) return -1;
@@ -89,7 +89,10 @@ static int prg_lower_clusters(std::vector<uint32_t>& w) {
     for (size_t i = 5; i < w.size(); i += w[i] >> 16) {
         const U* p = &w[i];
         U n = *p >> 16, op = *p & 65535u;
-        if (i == types && addLane) out.insert(out.end(), {(4u<<16)|71u,lane,11,41});
+        if (i == types && addLane) {
+            out.insert(out.end(), {(4u<<16)|71u,lane,11,41});
+            if (w[entry+1] == 4) out.insert(out.end(), {(3u<<16)|71u,lane,14}); // Flat
+        }
         if (i == functions) globalPos = out.size();
         if (op == 17 && p[1] == 67) {
             if (!basic) out.insert(out.end(), {(2u<<16)|17u,61});

@@ -1,0 +1,24 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/Updater.java": [
+    [
+      "    private static WeakReference<Activity> front = new WeakReference<>(null);",
+      "    private static volatile WeakReference<Activity> front = new WeakReference<>(null);"
+    ],
+    [
+      "    private static void commit(Activity a, File apk) throws IOException {",
+      "    private static void commit(Activity a, File apk) throws IOException {\n        commit(a, apk, null);\n    }\n    static void commit(Activity a, File apk, String expected) throws IOException {\n        front = new WeakReference<>(a);\n        MessageDigest hash;\n        try { hash = MessageDigest.getInstance(\"SHA-256\"); }\n        catch (NoSuchAlgorithmException e) { throw new IOException(e); }"
+    ],
+    [
+      "        sp.setAppPackageName(app.getPackageName());",
+      "        sp.setAppPackageName(app.getPackageName());\n        sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);"
+    ],
+    [
+      "                while ((k = in.read(b)) > 0) out.write(b, 0, k);\n                s.fsync(out);",
+      "                while ((k = in.read(b)) > 0) {\n                    hash.update(b, 0, k);\n                    out.write(b, 0, k);\n                }\n                if (expected != null && !PragmaUpdate.Policy.hex(hash.digest()).equals(expected))\n                    throw new IOException(\"APK changed during installation\");\n                s.fsync(out);"
+    ],
+    [
+      "                    if (a != null && !gone(a)) a.startActivity(confirm);\n                    else c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));",
+      "                    try {\n                        if (a != null && !gone(a)) a.startActivity(confirm);\n                        else c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));\n                    } catch (RuntimeException e) {\n                        Log.w(TAG, \"installer UI unavailable\", e);\n                        Toast.makeText(c, Tx.s(R.string.settings_update_not_installed), Toast.LENGTH_LONG).show();\n                    }"
+    ]
+  ]
+}

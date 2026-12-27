@@ -1,0 +1,38 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "extern vka_dev V;",
+      "extern vka_dev V;\nvoid prg_q_scope(const char *name, uint64_t first, uint64_t second);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_dev.c": [
+    [
+      "static int init_once(void) {",
+      "// PRG compile trace: ordinary-thread breadcrumbs, independent of the watchdog.\n// Install above the normal FPCR and shader wrappers only on stock safe mode.\n#include <unistd.h>\nstatic _Thread_local struct { const char *name; uint64_t first, second; } prg_ctx;\nvoid prg_q_scope(const char *name, uint64_t first, uint64_t second) {\n    prg_ctx.name = name; prg_ctx.first = first; prg_ctx.second = second;\n}\nstatic PFN_vkCreateComputePipelines prg_cc;\nstatic PFN_vkCreateGraphicsPipelines prg_gc;\nstatic PFN_vkCreateShaderModule prg_sm;\nstatic unsigned prg_enter(const char *kind, unsigned count, unsigned flags, int compute) {\n    static _Atomic unsigned serial;\n    unsigned seq = atomic_fetch_add_explicit(&serial, 1u, memory_order_relaxed) + 1u;\n    if (!compute && seq > 2048u) return 0;\n    VLOG(\"PRG QCOM SAFE compile begin #%u tid=%d kind=%s %s keys=%016llx/%016llx count=%u flags=%#x\",\n         seq, (int)gettid(), kind, prg_ctx.name ? prg_ctx.name : \"aux\",\n         (unsigned long long)prg_ctx.first, (unsigned long long)prg_ctx.second, count, flags);\n    return seq;\n}\nstatic void prg_leave(unsigned seq, VkResult r) {\n    if (seq) VLOG(\"PRG QCOM SAFE compile end #%u tid=%d result=%d\", seq, (int)gettid(), (int)r);\n}\nstatic VkResult VKAPI_CALL prg_trace_cc(VkDevice d, VkPipelineCache c, uint32_t n, const VkComputePipelineCreateInfo *ci, const VkAllocationCallbacks *a, VkPipeline *p) {\n    unsigned seq = prg_enter(\"cs\", n, n && ci ? ci->flags : 0, 1);\n    VkResult r = prg_cc(d, c, n, ci, a, p);\n    prg_leave(seq, r);\n    return r;\n}\nstatic VkResult VKAPI_CALL prg_trace_gc(VkDevice d, VkPipelineCache c, uint32_t n, const VkGraphicsPipelineCreateInfo *ci, const VkAllocationCallbacks *a, VkPipeline *p) {\n    unsigned seq = prg_enter(\"gfx\", n, n && ci ? ci->flags : 0, 0);\n    VkResult r = prg_gc(d, c, n, ci, a, p);\n    prg_leave(seq, r);\n    return r;\n}\nstatic VkResult VKAPI_CALL prg_trace_sm(VkDevice d, const VkShaderModuleCreateInfo *ci, const VkAllocationCallbacks *a, VkShaderModule *m) {\n    unsigned seq = prg_enter(\"module-words\", ci ? (unsigned)(ci->codeSize / 4) : 0, ci ? ci->flags : 0, 0);\n    VkResult r = prg_sm(d, ci, a, m);\n    prg_leave(seq, r);\n    return r;\n}\nstatic void prg_trace_install(void) {\n    if (!V.prg_qcom_safe) return;\n    if (vk.vkCreateComputePipelines && vk.vkCreateComputePipelines != prg_trace_cc) {\n        prg_cc = vk.vkCreateComputePipelines; vk.vkCreateComputePipelines = prg_trace_cc;\n    }\n    if (vk.vkCreateGraphicsPipelines && vk.vkCreateGraphicsPipelines != prg_trace_gc) {\n        prg_gc = vk.vkCreateGraphicsPipelines; vk.vkCreateGraphicsPipelines = prg_trace_gc;\n    }\n    if (vk.vkCreateShaderModule && vk.vkCreateShaderModule != prg_trace_sm) {\n        prg_sm = vk.vkCreateShaderModule; vk.vkCreateShaderModule = prg_trace_sm;\n    }\n}\n// End PRG compile trace.\nstatic int init_once(void) {"
+    ],
+    [
+      "    V.nu_sampled_native = pdi.shaderSampledImageArrayNonUniformIndexingNative;",
+      "    prg_trace_install();\n    V.nu_sampled_native = pdi.shaderSampledImageArrayNonUniformIndexingNative;"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "static int build_begin(const char *what, uint64_t vs, uint64_t fs) {\n    if (V.prg_qcom_safe) {\n        // Sample entry before the driver call. The last sampled key is not necessarily the failing one.\n        static _Atomic unsigned samples;\n        unsigned n = atomic_fetch_add_explicit(&samples, 1u, memory_order_relaxed) + 1u;\n        if (n <= 16 || (n <= 8192 && !(n & (n - 1u))))\n            VLOG(\"PRG QCOM SAFE compile sample #%u tid=%d %s keys=%016llx/%016llx\", n, (int)gettid(), what,\n                 (unsigned long long)vs, (unsigned long long)fs);\n    }\n    static pthread_once_t o =",
+      "static int build_begin(const char *what, uint64_t vs, uint64_t fs) {\n    if (V.prg_qcom_safe) prg_q_scope(what, vs, fs);\n    static pthread_once_t o ="
+    ],
+    [
+      "static void build_end(int i) {",
+      "static void build_end(int i) {\n    if (V.prg_qcom_safe) prg_q_scope(NULL, 0, 0);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_shader.c": [
+    [
+      "    VkShaderModule mod = VK_NULL_HANDLE; VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);\n    free(w);\n    if (r) { snprintf(err, errn, \"vkCreateShaderModule %d (variant %u of %016llx)\"",
+      "    if (V.prg_qcom_safe) prg_q_scope(\"library\", key, 0);\n    VkShaderModule mod = VK_NULL_HANDLE; VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);\n    if (V.prg_qcom_safe) prg_q_scope(NULL, 0, 0);\n    free(w);\n    if (r) { snprintf(err, errn, \"vkCreateShaderModule %d (variant %u of %016llx)\""
+    ],
+    [
+      "        VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);\n        if (r) { snprintf(err, sizeof err, \"vkCreateShaderModule %d\", r); mod = VK_NULL_HANDLE; }",
+      "        if (V.prg_qcom_safe) prg_q_scope(\"retyped\", s->key, 0);\n        VkResult r = vk.vkCreateShaderModule(V.dev, &ci, NULL, &mod);\n        if (V.prg_qcom_safe) prg_q_scope(NULL, 0, 0);\n        if (r) { snprintf(err, sizeof err, \"vkCreateShaderModule %d\", r); mod = VK_NULL_HANDLE; }"
+    ]
+  ]
+}

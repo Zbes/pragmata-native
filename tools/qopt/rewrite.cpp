@@ -1,4 +1,4 @@
-// Runtime-only adapter for one compute module on the stock Qualcomm path.
+// Runtime-only adapter for compute and fragment modules on the stock Qualcomm path.
 // No game code, inputs or generated modules are written to disk.
 #include <spirv-tools/optimizer.hpp>
 #include <spirv-tools/libspirv.hpp>
@@ -25,12 +25,12 @@ struct Counts {
     }
 };
 
-// The caller has checked the exact driver, shader key, workgroup size and shared storage.
+// Mode 2 only lowers unsupported 32-lane clusters. Optimizer passes are key-specific.
 // Return a malloc-owned copy only after validation. Retain the original on any error.
 extern "C" __attribute__((visibility("default")))
 int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
                     uint32_t** output, size_t* words, char* msg, size_t cap) {
-    if (!input || n<5 || n>65536 || !output || !words || !msg || cap<2) return -1;
+    if (!input || n<5 || n>(lower==2 ? 1048576u : 65536u) || !output || !words || !msg || cap<2) return -1;
     *output=nullptr; *words=0; msg[0]=0;
     try {
         auto report=[&](spv_message_level_t level,const char*,const spv_position_t& at,const char* why) {
@@ -51,25 +51,31 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
                 return -3;
             }
         }
-        spvtools::Optimizer opt(env);
-        opt.SetMessageConsumer(report);
-        // Keep all externally observable stores, synchronization and numerical precision.
-        opt.RegisterPass(spvtools::CreateStripDebugInfoPass());
-        if (alternate) {
-            opt.RegisterPass(spvtools::CreateInlineExhaustivePass());
-            opt.RegisterPass(spvtools::CreateScalarReplacementPass(32));
+        if (lower==2) {
+            if (!changed) return 0;
+            // Preserve IDs, control flow, barriers and all unrelated instructions.
+            out.swap(v);
+        } else {
+            spvtools::Optimizer opt(env);
+            opt.SetMessageConsumer(report);
+            // Keep all externally observable stores, synchronization and numerical precision.
+            opt.RegisterPass(spvtools::CreateStripDebugInfoPass());
+            if (alternate) {
+                opt.RegisterPass(spvtools::CreateInlineExhaustivePass());
+                opt.RegisterPass(spvtools::CreateScalarReplacementPass(32));
+            }
+            opt.RegisterPass(spvtools::CreateLocalAccessChainConvertPass());
+            opt.RegisterPass(spvtools::CreateLocalSingleBlockLoadStoreElimPass());
+            opt.RegisterPass(spvtools::CreateLocalSingleStoreElimPass());
+            opt.RegisterPass(spvtools::CreateSSARewritePass());
+            if (alternate) opt.RegisterPass(spvtools::CreateIfConversionPass());
+            opt.RegisterPass(spvtools::CreateLocalRedundancyEliminationPass());
+            opt.RegisterPass(spvtools::CreateDeadBranchElimPass());
+            opt.RegisterPass(spvtools::CreateCFGCleanupPass());
+            opt.RegisterPass(spvtools::CreateBlockMergePass());
+            opt.RegisterPass(spvtools::CreateCompactIdsPass());
+            if (!opt.Run(v.data(),v.size(),&out) || !validator.Validate(out)) return -4;
         }
-        opt.RegisterPass(spvtools::CreateLocalAccessChainConvertPass());
-        opt.RegisterPass(spvtools::CreateLocalSingleBlockLoadStoreElimPass());
-        opt.RegisterPass(spvtools::CreateLocalSingleStoreElimPass());
-        opt.RegisterPass(spvtools::CreateSSARewritePass());
-        if (alternate) opt.RegisterPass(spvtools::CreateIfConversionPass());
-        opt.RegisterPass(spvtools::CreateLocalRedundancyEliminationPass());
-        opt.RegisterPass(spvtools::CreateDeadBranchElimPass());
-        opt.RegisterPass(spvtools::CreateCFGCleanupPass());
-        opt.RegisterPass(spvtools::CreateBlockMergePass());
-        opt.RegisterPass(spvtools::CreateCompactIdsPass());
-        if (!opt.Run(v.data(),v.size(),&out) || !validator.Validate(out)) return -4;
         after.scan(out);
         snprintf(msg,cap,"cluster=%u lowered=%d loads=%u/%u stores=%u/%u phi=%u/%u branches=%u/%u barriers=%u/%u atomics=%u/%u",
             before.cluster,changed?changed-1:0,before.loads,after.loads,before.stores,after.stores,

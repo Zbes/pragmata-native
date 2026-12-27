@@ -515,12 +515,12 @@ final class PragmaHome extends LinearLayout {
                 .setMessage(l("원작 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore Original 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1 and Korean. Turn off frame generation and enable the HUD."))
                 .setPositiveButton(android.R.string.ok,(d,w)->{PragmaProfile.reset(a);show(0);})
                 .setNegativeButton(android.R.string.cancel,null).show());
-        link(l("업데이트 확인","Check for updates"),l("브라우저에서 최신 정식 버전을 확인합니다. 게임 준비가 끝난 뒤에 설치하세요.","View the latest release in your browser. Finish game preparation before updating."),()->{
+        link(l("업데이트 확인","Check for updates"),l("최신 정식 버전을 앱에서 내려받고 Android 설치 화면에서 업데이트합니다.","Download the latest release here and confirm installation in Android."),()->{
             if(Ondevice.busy(a)) {
                 Toast.makeText(a,l("게임 준비가 끝난 뒤 업데이트하세요.","Finish preparation before updating."),Toast.LENGTH_LONG).show();
                 return;
             }
-            a.openLink("https://github.com/Zbes/pragmata-native/releases/latest");
+            PragmaUpdate.check(a);
         });
     }
 }
