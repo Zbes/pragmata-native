@@ -38,7 +38,7 @@ def screen(name, portrait=False):
 
 def wait(*labels, portrait=False):
     last = ""
-    for _ in range(8):
+    for _ in range(12):
         time.sleep(0.4)
         try:
             result = sh("uiautomator", "dump", DUMP, timeout=10)
@@ -66,6 +66,16 @@ def wait(*labels, portrait=False):
         rotation = root.get("rotation")
         if all(label in points for label in labels) and rotation in (None, "0" if portrait else "1"):
             return points
+        if not points:
+            focus = next((line for line in sh("dumpsys","window").splitlines() if "mCurrentFocus=Window" in line), "")
+            if "Application Not Responding: com.google.android.apps.nexuslauncher" in focus:
+                print("Waiting for the Android system launcher to finish booting")
+                for node in root.iter("node"):
+                    if node.get("text")=="Wait":
+                        x,y,u,v = map(int,re.findall(r"\d+",node.get("bounds")))
+                        sh("input","tap",str((x+u)//2),str((y+v)//2))
+                        break
+                time.sleep(4)
         last = (rotation, list(points)[:55])
     raise RuntimeError(f"Expected {labels}, last UI: {last}")
 
@@ -93,8 +103,6 @@ def check_picker():
 
 
 sh("wm", "dismiss-keyguard")
-sh("wm", "size", "1200x1920")
-sh("wm", "density", "280")
 sh("wm", "user-rotation", "lock", "1")
 install = adb("install", "-t", sys.argv[1], timeout=150)
 assert "Success" in install, install

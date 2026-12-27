@@ -112,9 +112,9 @@ final class PragmaHome extends LinearLayout {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            wash = new LinearGradient(0,0,w,h*0.16f,new int[]{0xff021524,0xf0052337,0xd1001b32,0x9e03182a},
+            wash = new LinearGradient(0,0,w,h*0.16f,new int[]{0xff021524,0xf0052337,0xb3001b32,0x9603182a},
                     new float[]{0,0.29f,0.65f,1},Shader.TileMode.CLAMP);
-            int s = Math.max((int)(h*1.32f),(int)(w*0.71f));
+            int s = Math.max((int)(h*1.30f),(int)(w*0.70f));
             int x = w>h ? w-(int)(s*.85f) : w-(int)(s*.64f);
             src.set(0,art.getHeight()/5,art.getWidth(),art.getHeight());
             dst.set(x,0,x+s,(int)(s*.8f));
@@ -124,7 +124,7 @@ final class PragmaHome extends LinearLayout {
             ink.setShader(null); ink.setColor(0xffffffff);
             c.drawBitmap(art,src,dst,ink);
             ink.setShader(wash); c.drawRect(0,0,getWidth(),getHeight(),ink);
-            ink.setShader(null); ink.setColor(0x5000101b);
+            ink.setShader(null); ink.setColor(0x3800101b);
             c.drawRect(0,0,getWidth(),getHeight(),ink);
         }
     }
@@ -139,6 +139,11 @@ final class PragmaHome extends LinearLayout {
         preparing = Ondevice.showing();
         setOrientation(VERTICAL);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        // On Android 13 and 14 a decor-fitting window consumes the insets
+        // before they reach this panel. Apply the same edge layout on all APIs.
+        a.getWindow().setDecorFitsSystemWindows(false);
+        int margin=d(narrow?14:low?21:36);
+        setPadding(margin,d(10),margin,d(12));
         setOnApplyWindowInsetsListener((v,in) -> {
             Insets m=in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             int x=d(narrow?14:low?21:36);
@@ -287,6 +292,22 @@ final class PragmaHome extends LinearLayout {
         super.onDetachedFromWindow();
     }
 
+    private static final class SwitchTrack extends Drawable {
+        private final boolean on;
+        private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        SwitchTrack(boolean on){this.on=on;}
+        @Override public void draw(Canvas c) {
+            Rect b=getBounds(); float r=b.height()*.5f;
+            RectF f=new RectF(b);f.inset(1,1);
+            ink.setStyle(Paint.Style.FILL);ink.setColor(on?0xff1478db:0xb003101c);c.drawRoundRect(f,r,r,ink);
+            ink.setColor(on?0xff8edefe:0xffc7e2fb);ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(1.4f);
+            c.drawRoundRect(f,r,r,ink);ink.setStyle(Paint.Style.FILL);ink.setColor(WHITE);
+            c.drawCircle(on?b.right-r:b.left+r,b.exactCenterY(),r*.66f,ink);
+        }
+        @Override public void setAlpha(int a){ink.setAlpha(a);}
+        @Override public void setColorFilter(ColorFilter f){ink.setColorFilter(f);}
+        @Override public int getOpacity(){return PixelFormat.TRANSLUCENT;}
+    }
     private static final class Strip extends Drawable {
         final Paint paint = new Paint();
         final Path cut = new Path();
@@ -325,7 +346,18 @@ final class PragmaHome extends LinearLayout {
         if(value!=null)r.addView(current,new LayoutParams(d(narrow?99:low?104:142),M));
         r.addView(right,new LayoutParams(d(narrow?21:28),M));
         Runnable describe=()->select(r,title,desc);
-        Runnable fresh=()->{ if(value!=null)current.setText(value.get()); };
+        Runnable fresh=()->{
+            if(value==null)return;
+            String s=value.get();
+            current.setText(s);
+            if(s.equals(l("켜기","On")) || s.equals(l("끄기","Off"))) {
+                SwitchTrack track=new SwitchTrack(s.equals(l("켜기","On")));
+                track.setBounds(0,0,d(32),d(17));
+                current.setCompoundDrawablePadding(d(6));
+                current.setCompoundDrawables(track,null,null,null);
+                current.setPadding(d(narrow?6:low?8:22),0,d(5),0);
+            }
+        };
         refreshers.add(fresh);fresh.run();
         IntConsumer step=delta->{describe.run();change.accept(delta);refreshValues();};
         press(r,()->step.accept(1));
