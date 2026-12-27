@@ -63,6 +63,9 @@ final class PragmaHud {
             return this;
         }
         CharSequence finish(Context c,boolean preview) {
+            return finish(c,preview,0);
+        }
+        CharSequence finish(Context c,boolean preview,int availablePx) {
             if(cells.isEmpty()) {
                 if(light==0)return null;
                 add("CPU","●",light,48);
@@ -79,7 +82,8 @@ final class PragmaHud {
             int budget=(int)(preview ? width*.74f : Math.max(98*dp,width-188*c.getResources().getDisplayMetrics().density));
             if(!preview && PragmaProfile.fullHd(c) && width>1920 && height>1080 && width>height)
                 budget=Math.round(budget*Math.max(1920f/width,1080f/height));
-            Face face=new Face(cells,light,wide,dp,budget,height);
+            if(preview && availablePx>0) budget=availablePx;
+            Face face=new Face(cells,light,wide,dp,Math.max(1,budget),height);
             // Include the layout, extent and signal even when all digits stay unchanged.
             StringBuilder key=new StringBuilder(wide?"H":"V").append(face.w).append('/').append(face.h).append('/').append(light);
             for (Cell v:cells) key.append(' ').append(v.label).append(' ').append(v.value).append('/').append(v.color);
@@ -155,14 +159,27 @@ final class PragmaHud {
         example.setGravity(Gravity.CENTER);
         int pad=Math.round(c.getResources().getDisplayMetrics().density*12);
         example.setPadding(pad,pad,pad,pad);
-        example.setText(new Frame().signal(GREEN).rate(30,30,false,33.3f)
+        Frame sample=new Frame().signal(GREEN).rate(30,30,false,33.3f
             .add("GPU","28.3 ms",GREEN,83).add("CPU","2.8 GHz",LILAC,84)
             .add("BAT","32° 76%",GOLD,87).add("APP","4.8 GB",MUTED,78)
-            .add("RAM","8.5/16 GB",MUTED,101).finish(c,true));
-        new PadFocus.Builder(c).setTitle(ko?"성능 HUD 예시":"Sample HUD")
+            .add("RAM","8.5/16 GB",MUTED,101);
+        example.setText(sample.finish(c,true));
+        // Floating dialogs can be much narrower than the current activity, especially
+        // in landscape. Use the final content width, excluding dialog and view padding.
+        example.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int usable=r-l-v.getPaddingLeft()-v.getPaddingRight()-2;
+            if(usable>0 && r-l!=or-ol) example.setText(sample.finish(c,true,usable));
+        });
+        android.app.AlertDialog dialog=new PadFocus.Builder(c).setTitle(ko?"성능 HUD 예시":"Sample HUD")
                 .setView(example)
                 .setNegativeButton(android.R.string.cancel,null)
                 .setPositiveButton(strip(c)?(ko?"세로형 적용":"Use vertical"):(ko?"가로형 적용":"Use horizontal"),
                         (d,v)->{strip(c,!strip(c));changed.run();}).show();
+        if(strip(c) && dialog.getWindow()!=null) {
+            int width=c.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds().width();
+            int preferred=Math.round(c.getResources().getDisplayMetrics().density*728);
+            dialog.getWindow().setLayout(Math.min(preferred,Math.round(width*.94f)),
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
     }
 }
