@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m unittest -v dm.tools.tests.test_android_gametask
+          python -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext
           mkdir -p /tmp/pg-test
           javac -encoding UTF-8 -d /tmp/pg-test android/app/src/main/java/dev/nxnative/android/{PragmataGraphics,DlssTune,Words,BatteryTelemetry,GameLanguage}.java android/app/src/jvmtest/java/dev/nxnative/android/{PragmataGraphicsJvmTest,GameLanguageJvmTest}.java
           java -ea -cp /tmp/pg-test dev.nxnative.android.PragmataGraphicsJvmTest
@@ -58,16 +58,17 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/candidate/')
         run: |
           set -eu
-          dir="$RUNNER_TEMP/source/pragmata-android-0.1"
+          dir="$RUNNER_TEMP/source/pragmata-android-0.11"
           mkdir -p "$dir/runtime" source
           git archive HEAD | tar -xf - -C "$dir"
           tar --exclude=.git -C runtime -cf - . | tar -C "$dir/runtime" -xf -
           test -f "$dir/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java"
+          test -f "$dir/runtime/android/app/src/main/java/dev/nxnative/android/PragmaDrive.java"
           test -f "$dir/runtime/dm/gfx/vk_android/vka_bind.c"
           test -f "$dir/runtime/android/ondevice/build.sh"
           test -z "$(find "$dir" \( -name .git -o -name '*.nsp' -o -name '*.nup' -o -name '*.keys' -o -name '*.apk' -o -name '*.jks' -o -name '*.pfx' \) -print -quit)"
-          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.1-source.tar.gz pragmata-android-0.1
-          (cd source && sha256sum pragmata-android-0.1-source.tar.gz)
+          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.11-source.tar.gz pragmata-android-0.11
+          (cd source && sha256sum pragmata-android-0.11-source.tar.gz)
           echo "PASS: complete source package with pinned runtime"
       - name: Build ARM64 runtime and native packer
         if: ${{ !cancelled() }}
@@ -75,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/candidate/')
         with:
-          name: pragmata-source-0.1
+          name: pragmata-source-0.11
           path: source
           retention-days: 10
           compression-level: 0

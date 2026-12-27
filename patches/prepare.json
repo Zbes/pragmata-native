@@ -1,0 +1,68 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/PrepareText.java": [
+    [
+      "    /** The split's shaders differ from the profile's list: a dump of another version, modified or incomplete; Try anyway builds what the profile's list finds in it */",
+      "    static boolean korean() { return \"ko\".equals(Locale.getDefault().getLanguage()); }\n\n    // Only the translation phase has a measured rate. Never extrapolate from the overall, weighted percentage.\n    static String translatingKo(long done, long total, long eta) {\n        if (total <= 0) return \"셰이더 변환 준비 중\";\n        if (done >= total) return \"셰이더 변환 마무리 중\";\n        String left = String.format(Locale.KOREA, \"셰이더 %,d개 남음\", total - done);\n        if (eta < 0) return left + \" · 시간 계산 중\";\n        if (eta < 60) return left + \" · 1분 미만\";\n        long minutes = (eta + 59) / 60;\n        String hours = minutes >= 60 ? minutes / 60 + \"시간\" : \"\";\n        String mins = minutes % 60 == 0 ? \"\" : (hours.isEmpty() ? \"\" : \" \") + minutes % 60 + \"분\";\n        return left + \" · 약 \" + hours + mins;\n    }\n\n    // Compare unique keys only after the strict row and optional-shader checks have already failed.\n    static String mapDifference(java.util.Set<String> expected, java.util.Set<String> found) {\n        int common = 0;\n        for (String key : found) if (expected.contains(key)) common++;\n        int missing = expected.size() - common, extra = found.size() - common;\n        if (missing == 0 && extra == 0)\n            return korean() ? \"셰이더 키는 같지만 목록의 행 내용이나 순서가 다릅니다.\"\n                    : \"Shader keys match, but map rows or their order differ.\";\n        return String.format(Locale.US, korean() ? \"앱 기준 셰이더 키 %,d개 중 덤프에 없는 키 %,d개 · 덤프에만 있는 키 %,d개\"\n                : \"Shader keys compared with the app's %,d keys: %,d missing, %,d extra.\", expected.size(), missing, extra);\n    }\n\n    /** The split's shaders differ from the profile's list: a dump of another version, modified or incomplete; Try anyway builds what the profile's list finds in it */"
+    ],
+    [
+      "    static Failure shadersDiffer(String name, String version, String detail) {",
+      "    static Failure shadersDiffer(String name, String version, String detail) {\n        if (korean()) return new Failure(name + \"의 셰이더 목록이 앱과 다릅니다. 게임 버전과 덤프를 확인하고 다시 시도하세요.\"\n                + \" ‘그래도 시도’를 선택하면 일부 그래픽이 보이지 않거나 게임이 종료될 수 있습니다.\", detail, FIX_ANYWAY);"
+    ],
+    [
+      "    static String missingShadersText(long n, long of, String supported) {",
+      "    static String missingShadersText(long n, long of, String supported) {\n        if (korean()) return String.format(Locale.KOREA, \"셰이더 %2$,d개 중 %1$,d개가 없어 일부 그래픽이 보이지 않을 수 있습니다. 지원 버전은 %3$s입니다.\", n, of, supported);"
+    ]
+  ],
+  "android/app/src/ondevice/java/dev/nxnative/android/PackService.java": [
+    [
+      "        File have = new File(split, \"shader_map.tsv\");",
+      "        File have = new File(split, \"shader_map.tsv\");\n        String difference = \"\";"
+    ],
+    [
+      "            if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders, or only what another listed version of the game has (the shaders step leaves them out)",
+      "            if (ShaderLibs.absentOptional(want.getParentFile(), have, j.version()) != null) return null;   // a registered build that lacks only the profile's optional shaders, or only what another listed version of the game has (the shaders step leaves them out)\n            // Details only. A secondary read error must not alter the recovery actions for this mismatch.\n            try {\n                difference = PrepareText.mapDifference(ShaderLibs.mapKeys(want), ShaderLibs.mapKeys(have)) + \"\\n\";\n            } catch (IOException | RuntimeException e) {\n                Log.w(TAG, \"Shader map details unavailable\", e);\n            }"
+    ],
+    [
+      "        failure = PrepareText.shadersDiffer(j.name(), Profile.versionName(j.version()), \"The split's \" + have.getName() + \" differs from the app's dm/games/\" + j.titleId()",
+      "        failure = PrepareText.shadersDiffer(j.name(), Profile.versionName(j.version()), difference + \"The split's \" + have.getName() + \" differs from the app's dm/games/\" + j.titleId()"
+    ],
+    [
+      "            b.setContentText(j.stepText() + j.quietText()).setSubText(Tx.s(R.string.prepare_step_n_of_m_pct, i + 1, Job.STEPS.length, pct)).setOngoing(true).addAction(pauseAction);",
+      "            b.setContentText(j.runningText()).setSubText(Tx.s(R.string.prepare_step_n_of_m_pct, i + 1, Job.STEPS.length, pct)).setOngoing(true).addAction(pauseAction);"
+    ]
+  ],
+  "android/app/src/ondevice/java/dev/nxnative/android/Ondevice.java": [
+    [
+      "            // ⋯: a listed game's own Manage (Game settings, saves, packs ... and Preparing, which leads here: manageJob); a game not listed yet: the job's\n            more = Ui.more(a, Tx.s(R.string.prepare_manage), v -> { Game g = job != null ? listedGame(job) : null; if (g != null) a.manageGame(g); else manage(); });",
+      "            // Keep recovery and working-file actions here, without reopening the multi-game launcher.\n            more = Ui.more(a, Tx.s(R.string.prepare_manage), v -> manage());"
+    ],
+    [
+      "            bar.setStateDescription((pct / 10) + \" percent\");",
+      "            bar.setStateDescription((pct / 10) + \"%\");\n            a.preparationChanged();"
+    ]
+  ],
+  "android/app/src/ondevice/java/dev/nxnative/android/Job.java": [
+    [
+      "    synchronized String detailText() {",
+      "    synchronized String detailText() {\n        if (PrepareText.korean()) {\n            String percent = \"전체 \" + Math.round(overall() * 100) + \"%\";\n            if (current() != SHADERS || !\"translate\".equals(step(STEPS[SHADERS]).optString(\"stage\")) || stepTotal(SHADERS) <= 0)\n                return percent;\n            return percent + String.format(Locale.KOREA, \" · 셰이더 변환 %,d / %,d개\", stepDone(SHADERS), stepTotal(SHADERS));\n        }"
+    ],
+    [
+      "    /** One line for the screen and the notification: what the job is doing or why it stopped */",
+      "    /** A running job's compact label. Ignore a previous run's ETA until the tool reports fresh progress. */\n    synchronized String runningText() {\n        if (!PrepareText.korean()) return stepText() + quietText();\n        int i = current();\n        JSONObject info = step(STEPS[i]);\n        long seen = info.optLong(\"seen\");\n        long age = seen > 0 ? (System.currentTimeMillis() - seen) / 1000 : 0;\n        String label = stepText(i);\n        if (age >= 60) return label + \" · \" + age / 60 + \"분 전 갱신\";\n        if (PackLock.WAITING.equals(note(i))) return \"이전 셰이더 작업 대기 중\";\n        if (i == SHADERS && seen > 0 && info.optLong(\"progress_at\") == seen) {\n            switch (info.optString(\"stage\")) {\n                case \"translate\": return PrepareText.translatingKo(stepDone(i), stepTotal(i), shadersEta());\n                case \"keep\": return \"기존 셰이더 복사 중\";\n                case \"check\": return \"셰이더 라이브러리 확인 중\";\n                case \"library\": case \"done\": return \"셰이더 라이브러리 저장 중\";\n            }\n        }\n        return label;\n    }\n\n    /** One line for the screen and the notification: what the job is doing or why it stopped */"
+    ],
+    [
+      "        String s = state();",
+      "        String s = state();\n        if (PrepareText.korean()) {\n            if (\"running\".equals(s)) return serviceAlive ? runningText() : \"준비가 중단됐습니다. 재개를 눌러 주세요.\";\n            if (\"pending\".equals(s)) return \"준비 대기 중\";\n            if (\"paused\".equals(s)) return \"일시 정지 · \" + reasonText(reason())\n                    + (reasonDetail().isEmpty() ? \"\" : \"\\n\" + reasonDetail())\n                    + (canGoOn() && serviceAlive ? Tx.s(R.string.prepare_nif_the_phone_is_not) : \"\");\n        }"
+    ],
+    [
+      "    static String reasonText(String r) {",
+      "    static String reasonText(String r) {\n        if (PrepareText.korean()) {\n            switch (r) {\n                case \"user\": return \"사용자가 멈춤\";\n                case \"battery\": return \"배터리가 20% 미만입니다. 충전기를 연결하세요.\";\n                case \"thermal\": return \"기기가 식으면 자동으로 재개합니다.\";\n                case \"timeout\": return \"백그라운드 작업 한도에 도달했습니다. 앱에서 재개하세요.\";\n                case \"refused\": return \"백그라운드에서 시작할 수 없습니다. 앱에서 재개하세요.\";\n                case \"apk\": return \"앱의 셰이더 도구가 바뀌어 다시 변환해야 합니다.\";\n                default: return r.isEmpty() ? \"작업 중단\" : r;\n            }\n        }"
+    ]
+  ],
+  "android/app/src/jvmtest/java/dev/nxnative/android/PrepareTextJvmTest.java": [
+    [
+      "        Locale.setDefault(Locale.US);",
+      "        Locale.setDefault(Locale.US);\n        Locale.setDefault(Locale.KOREA);\n        check(PrepareText.translatingKo(0, 0, -1).equals(\"셰이더 변환 준비 중\"), \"no denominator yet\");\n        check(PrepareText.translatingKo(0, 36779, -1).equals(\"셰이더 36,779개 남음 · 시간 계산 중\"), \"no ETA before samples\");\n        check(PrepareText.translatingKo(1000, 36779, 61).equals(\"셰이더 35,779개 남음 · 약 2분\"), \"round up to a minute\");\n        check(PrepareText.translatingKo(1, 2, 59).endsWith(\"1분 미만\"), \"short ETA\");\n        check(PrepareText.translatingKo(1, 2, 3600).endsWith(\"약 1시간\"), \"whole hour\");\n        check(PrepareText.translatingKo(1, 2, 3601).endsWith(\"약 1시간 1분\"), \"hour and minute\");\n        check(!PrepareText.translatingKo(2, 2, 0).contains(\"남음\"), \"no ETA after translation\");\n        java.util.Set<String> want = new java.util.HashSet<>(java.util.Arrays.asList(\"a\", \"b\", \"c\"));\n        java.util.Set<String> have = new java.util.HashSet<>(java.util.Arrays.asList(\"a\", \"d\"));\n        String diff = PrepareText.mapDifference(want, have);\n        check(diff.contains(\"없는 키 2개\") && diff.contains(\"덤프에만 있는 키 1개\"), \"direction of set differences\");\n        check(PrepareText.mapDifference(want, want).contains(\"순서\"), \"same keys need not mean same rows\");\n        PrepareText.Failure mismatch = PrepareText.shadersDiffer(\"PRAGMATA\", \"v0\", diff);\n        check(mismatch.fix.equals(PrepareText.FIX_ANYWAY) && mismatch.detail.equals(diff), \"keep recovery actions and diagnostics\");\n        check(PrepareText.missingShadersText(2, 9, \"v1\").contains(\"9개 중 2개\"), \"missing count after Try anyway\");\n        Locale.setDefault(Locale.US);"
+    ]
+  ]
+}

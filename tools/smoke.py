@@ -104,10 +104,27 @@ def check_picker():
 
 sh("wm", "dismiss-keyguard")
 sh("wm", "user-rotation", "lock", "1")
+# With a previous APK, persist a non-default value before installing this build.
+if len(sys.argv) == 3:
+    assert "Success" in adb("install", "-t", sys.argv[2], timeout=150)
+    start()
+    tap(wait("30 FPS", "언어", PICK), "30 FPS")
+    wait("40 FPS")
+    sh("am", "force-stop", PKG)
+    uid = sh("pm", "list", "packages", "-U", PKG)
+    assert "uid:" in uid and PKG in uid
+    assert "Success" in adb("install", "-r", "-t", sys.argv[1], timeout=150)
+    assert sh("pm", "list", "packages", "-U", PKG) == uid
+    start()
+    wait("40 FPS", "조작·언어", "데이터", "시스템", PICK)
+    print("PASS: 0.1 to 0.11 in-place upgrade retained UID, language and 40 FPS")
+    # This device is disposable and contains no game data.
+    assert sh("pm", "uninstall", PKG) == "Success"
 install = adb("install", "-t", sys.argv[1], timeout=150)
 assert "Success" in install, install
 start()
-home = wait("720p", "30 FPS", "프레임 레이트", "출력 해상도", "그래픽", "언어", PICK)
+home = wait("720p", "30 FPS", "프레임 레이트", "출력 해상도", "그래픽", "조작·언어", PICK)
+assert "상세 설정" not in home
 screen("home")
 print("PASS: fresh Korean launcher, 720p / 30 FPS")
 tap(home, "30 FPS")
@@ -117,17 +134,27 @@ start()
 ui = wait("40 FPS", "720p")
 for a, b in zip((40, 45, 60, 20), (45, 60, 20, 30)):
     tap(ui, f"{a} FPS")
-    ui = wait(f"{b} FPS", "언어")
+    ui = wait(f"{b} FPS", "조작·언어")
 print("PASS: FPS persisted across restart and cycled back to 30")
-tap(ui, "언어")
-ui = wait("게임 언어", "런처 언어", "한국어", "그래픽")
+tap(ui, "조작·언어")
+ui = wait("게임 언어", "런처 언어", "한국어", "그래픽", "컨트롤러 진동", "버튼 배치")
 screen("lang")
+assert "메뉴 효과음" not in ui
+tap(ui, "시스템")
+ui = wait("바로 실행", "실행 설정 초기화", "업데이트 확인", "데이터")
+assert "앱 상세 설정" not in ui
+screen("system")
+tap(ui, "데이터")
+ui = wait("폴더에서 추가", "Google Drive로 로그 전송", "로그 내보내기", PICK, "그래픽")
+assert "게임 관리" not in ui
+screen("data")
+print("PASS: four single-title tabs, game recovery and no general settings")
 tap(ui, "그래픽")
 tap(wait("30 FPS", PICK), PICK)
 check_picker()
 sh("input", "keyevent", "KEYCODE_BACK")
 wait("그래픽", PICK)
 sh("wm", "user-rotation", "lock", "0")
-wait("그래픽", PICK, portrait=True)
+wait("그래픽", "조작·언어", "시스템", PICK, portrait=True)
 screen("portrait", portrait=True)
 print("PASS: language settings, picker return and portrait controls")

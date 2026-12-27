@@ -1,0 +1,8 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": [
+    [
+      "        super.onActivityResult(request, result, data);",
+      "        super.onActivityResult(request, result, data);\n        if (PragmaDrive.result(this, request, result, data)) return;"
+    ]
+  ]
+}

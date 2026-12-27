@@ -1,48 +1,271 @@
 {
-  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": [
+  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": {
+    "blob": "3d84005e95a5cfde1347dfbc505152ac7898c5f9",
+    "ranges": [
+      [
+        13,
+        2,
+        "import android.text.TextUtils;",
+        ""
+      ],
+      [
+        18,
+        6,
+        "import android.widget.Button;",
+        "import android.widget.FrameLayout;\nimport android.widget.LinearLayout;\nimport android.widget.TextView;"
+      ],
+      [
+        30,
+        35,
+        "import java.util.Locale;",
+        "\n/** Single-title launcher. File pickers, shader preparation and game hand-off stay on this activity. */\npublic final class MainActivity extends Activity {\n    private static final int PICK_GAME = 1, PICK_PACK = 2, PICK_DLL = 3, PICK_DRIVER = 4, PICK_NUP = 5, PICK_NUP_HERE = 6;\n\n    private final List<Game> games = new ArrayList<>();\n    private PragmaHome standalone;\n    int homeCategory;\n    void chooseDriver() { GpuDriver.dialog(this, PICK_DRIVER); }\n    void exportRun() { shareLog(PragmaProfile.ID); }\n    void preparationChanged() {\n        if (standalone != null) standalone.refreshProgress();\n    }\n    void checkHome(Game g, TextView status, Ui.Action play, LinearLayout info) {\n        check(g, status, play, info);\n    }\n\n    private Game primaryGame() { return primaryGame(games); }\n\n    private static Game primaryGame(List<Game> entries) {\n        for (Game g : entries) if (PragmaProfile.ID.equalsIgnoreCase(g.titleId)) return g;\n        return null;\n    }\n    private void coldStart() {\n        Game g = primaryGame();\n        if (g == null || !PragmaHome.allowQuick(this) || Ondevice.showing() || Ondevice.busy(this)) return;\n        // A missing file, stale prep or incomplete shader build must leave the picker reachable.\n        PragmaHome screen = standalone;\n        new Thread(() -> {\n            if (!Game.ready(g)) return;\n            runOnUiThread(() -> {\n                if (screen == standalone && resumed && !isFinishing() && !isDestroyed()\n                        && onHome() && PragmaHome.quick(this) && !Ondevice.showing() && !Ondevice.busy(this))\n                    launch(g);\n            });\n        }, \"prg-auto\").start();\n    }\n    private LinearLayout gameBox;\n    private boolean resumed;"
+      ],
+      [
+        71,
+        12,
+        "        if (saved != null) settingsPage = saved.getBoolean(\"settings\");",
+        "        PragmaHome.setup(this);\n        homeCategory = saved == null ? 0 : Math.max(0, Math.min(3, saved.getInt(\"prg_category\", 0)));\n        FrameLayout frame = new FrameLayout(this);\n        frame.setBackgroundColor(0xff061523);\n        frame.addView(PragmaBackdrop.create(this), new FrameLayout.LayoutParams(-1, -1));\n        gameBox = new LinearLayout(this);\n        gameBox.setOrientation(LinearLayout.VERTICAL);\n        frame.addView(gameBox, new FrameLayout.LayoutParams(-1, -1));"
+      ],
+      [
+        87,
+        9,
+        "            if (n.getTag() instanceof TileInfo) selectTile(n);   // the focused tile grows",
+        "        });   // a controller or keyboard moves the focus\n        PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)\n        Ondevice.closeSheet();\n        Ondevice.attach(this);\n        refresh();\n        if (saved == null) {\n            setIntent(gated(getIntent()));\n            fromIntent(getIntent());\n            if (GameReturn.returning(getIntent())) PragmaHome.returned(this);\n            else if (!GameReturn.back(this, getIntent()) && GameReturn.plainStart(getIntent()))\n                frame.post(this::coldStart);\n        }\n        GpuGl.probe(this, () -> {});"
+      ],
+      [
+        100,
+        2,
+        "        out.putBoolean(\"settings\", settingsPage);",
+        "        out.putInt(\"prg_category\",homeCategory);"
+      ],
+      [
+        107,
+        33,
+        "        int y = settingsGame != null ? scrollY() : 0;",
+        "        // Only the foreground changes dimensions. Keep the same artwork across rotations.\n        Ondevice.closeSheet();\n        refresh();"
+      ],
+      [
+        143,
+        71,
+        "    /** UsersUi: a player's own page, back to all players, a changed player (the dock's pi",
+        "    private boolean onHome() { return standalone != null; }\n\n    // Shared dialogs and preparation jobs can request a destination. There is only one screen.\n    private void homeTab(int category) {\n        if (isFinishing() || isDestroyed()) return;\n        Ondevice.closeSheet();\n        homeCategory = category;\n        refresh();\n    }\n\n    void page(boolean settings) { if (settings) homeTab(3); }\n    void openAdvanced(String titleId, String name) { homeTab(0); }\n    void gameSettings(Game g) { homeTab(0); }\n    void gameSettingsTop() { homeTab(0); }\n    void usersEdit(String uid) { homeTab(2); }\n    void usersBack() { homeTab(2); }\n    void userChanged() { onResumeViews(); }\n    void rebuildUsers() { homeTab(2); }\n\n    @Override public boolean dispatchKeyEvent(KeyEvent e) {\n        if (standalone != null && standalone.keys(e)) return true;\n        int k = e.getKeyCode();\n        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0 && (k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) UiSound.select(this);"
+      ],
+      [
+        243,
+        12,
+        "    /** The game's page at its top (another tab) */",
+        ""
+      ],
+      [
+        268,
+        1,
+        "        splitScroll = sv;",
+        ""
+      ],
+      [
+        272,
+        114,
+        "    private int settingsOpen = -1;   // a narrow window: the section of Settings that is o",
+        "    /** The player wiki (its pages are written and kept up to date on the project's site, so the app links to it and keeps no copy) */\n    static final String WIKI_URL = \"https://github.com/Zbes/pragmata-native#readme\";"
+      ],
+      [
+        404,
+        177,
+        "    private View selectedTile;",
+        "    // Compatibility hooks for the upstream HomeLayout source. No library tiles are attached.\n    void selectTile(View t, boolean centre) {}\n    void hintUpdate() {}\n"
+      ],
+      [
+        593,
+        424,
+        "    private final java.util.Map<TextView, Float> shaderProgress = new java.util.WeakHashMa",
+        "    @Override public void onWindowFocusChanged(boolean focus) {\n        super.onWindowFocusChanged(focus);\n        if (focus) onResumeViews();"
+      ],
+      [
+        1021,
+        0,
+        "        if (GameReturn.back(this, i)) return;   // the app's icon while a game runs: back ",
+        "        if (GameReturn.returning(i)) {\n            setIntent(i);\n            PragmaHome.returned(this);\n            page(false);\n            refresh();\n            return;\n        }"
+      ],
+      [
+        1029,
+        4,
+        "        if ((settingsPage || settingsGame != null) && (i.hasExtra(\"game\") || i.hasExtra(\"a",
+        "        Ondevice.fromIntent(this, i);   // --es ondevice_dump <dump folder> [--ez ondevice_start true] (Ondevice)\n        GpuDriver.fromIntent(this, i);   // --es gpu_driver_zip <zip> / --es gpu_driver <name | system>"
+      ],
+      [
+        1067,
+        1,
+        "        if (!onHome()) page(false);",
+        ""
+      ],
+      [
+        1078,
+        4,
+        "        if (gameBox != null && Game.load(this).size() != games.size()) refresh();   // a c",
+        "        // The picker or a frontend can replace the dump or its pack without changing the list size.\n        Game previous = primaryGame();\n        Game current = primaryGame(Game.load(this));\n        if (previous == null ? current != null : current == null || !previous.gameDir.equals(current.gameDir)\n                || !previous.packDir.equals(current.packDir)) refresh();\n        onResumeViews();\n        Ondevice.resume(this);"
+      ],
+      [
+        1088,
+        11,
+        "        if (accessCard != null) accessCard.setVisibility(Environment.isExternalStorageMana",
+        "        if (standalone != null) standalone.refreshValues();\n    }\n\n    @Override protected void onPause() {\n        resumed = false;\n        updateUi.removeCallbacks(sampleRun);"
+      ],
+      [
+        1131,
+        1,
+        "            shaderProgress.remove(e.getKey());",
+        ""
+      ],
+      [
+        1136,
+        1,
+        "                if (sv != null && sv.bar > 0) shaderProgress.put(e.getKey(), sv.bar / 1000",
+        ""
+      ],
+      [
+        1152,
+        2,
+        "            long shTotal = j.shadersTotal();",
+        ""
+      ],
+      [
+        1166,
+        9,
+        "    private void pickSound() {",
+        "    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }\n\n    /** Build just the selected PRAGMATA title, retaining the current tab and artwork. */\n    void refresh() {\n        if (isFinishing() || isDestroyed()) return;\n        updating.clear();\n        sampleSeen.clear();\n        updateUi.removeCallbacks(updateRun);"
+      ],
+      [
+        1180,
+        466,
+        "        orderRecent();",
+        "        if (gameBox == null) return;\n        gameBox.removeAllViews();\n        standalone = new PragmaHome(this, primaryGame(), homeCategory);\n        gameBox.addView(standalone, new LinearLayout.LayoutParams(-1, -1));"
+      ],
+      [
+        1774,
+        1,
+        "                if (info.getParent() == null) return;",
+        "                if (isFinishing() || isDestroyed() || standalone == null || !standalone.owns(play) || info.getParent() == null) return;"
+      ],
+      [
+        1850,
+        2,
+        "    /** The game's Manage sheet, also from its progress card while it is being prepared (O",
+        "    void manageGame(Game g) { homeTab(2); }"
+      ],
+      [
+        1859,
+        71,
+        "    /** A game's page (a tap or long press on its tile; GameSettings): its settings, saves",
+        "    void gameTab(LinearLayout content, Game g, boolean savesTab) { homeTab(2); }"
+      ],
+      [
+        1942,
+        8,
+        "    /** Whether Home's access card is worth showing: no game yet, or one that is read wher",
+        ""
+      ],
+      [
+        1970,
+        1,
+        "    /** Add game: the dump is a folder (base/, updates/) or one .nup file (NUP.md); the us",
+        "    /** Choose a folder, never silently copy a large dump when broad storage access is missing. */\n    void openGameFolder() {\n        relinkFor = null;\n        String title = Tx.s(R.string.home_pick_your_dump_folder_with);\n        if (Environment.isExternalStorageManager()) {\n            pickFolder(PICK_GAME, title);\n            return;\n        }\n        new PadFocus.Builder(this).setTitle(title)\n                .setItems(new String[] {Tx.s(R.string.home_a_dump_folder_copied_into),\n                        Tx.s(R.string.home_allow_all_files_access)}, (d, w) -> {\n                    if (w == 0) GameCopy.pickTree(this);\n                    else openAccessSettings();\n                })\n                .setNegativeButton(Tx.s(R.string.common_cancel), null).show();\n    }\n"
+      ],
+      [
+        2064,
+        1,
+        "                addAll(List.of(ff), true);",
+        "                addOne(ff);"
+      ],
+      [
+        2084,
+        19,
+        "        if (Covers.activityResult(this, request, result, data)) return;",
+        "        if (request == ReadinessActivity.REQUEST) { if (result == ReadinessActivity.FIX_DRIVER) GpuDriver.dialog(this, PICK_DRIVER); return; }   // its \"Pick a GPU driver\"\n        if (result != RESULT_OK || data == null || data.getData() == null) {\n            if (request == PICK_GAME || request == PICK_NUP || request == PICK_NUP_HERE) relinkFor = null;"
+      ],
+      [
+        2132,
+        4,
+        "    /**",
+        "    /** Require an unambiguous game folder. Never import a directory as a library. */"
+      ],
+      [
+        2139,
+        1,
+        "        if (Pack.npdmOf(game) != null) { addAll(List.of(game), true); return; }",
+        "        if (Pack.npdmOf(game) != null) { addOne(game); return; }"
+      ],
+      [
+        2146,
+        4,
+        "        addAll(found, false);",
+        "        error(PrepareText.korean() ? \"게임이 여러 개 있습니다. 프래그마타 폴더를 직접 선택하세요.\"\n                : \"Multiple games found. Select the PRAGMATA folder directly.\");\n    }\n\n    /** A single .nup (NUP.md): its name and access checked here, the rest with addOne */"
+      ],
+      [
+        2153,
+        1,
+        "        addAll(List.of(nup), true);",
+        "        addOne(nup);"
+      ],
+      [
+        2161,
+        2,
+        "        boolean unsupported;      // no profile in this APK",
+        ""
+      ],
+      [
+        2171,
+        28,
+        "    /**",
+        "    /** Resolve and validate one file or folder away from the UI thread. */\n    private void addOne(File g) {\n        Toast.makeText(this, Tx.s(R.string.home_checking_name, g.getName()), Toast.LENGTH_SHORT).show();\n        new Thread(() -> {\n            Pick k = new Pick(g);\n            try {\n                if (Nup.wrongCase(g)) { k.error = Tx.s(R.string.err_nup_rename, g.getName()); return; }\n                try { k.id = Pack.playableIdOf(g); } catch (IOException e) {   // playableIdOf: program 0, else a program n > 0 this APK runs (a Switch 2 Edition)\n                    k.error = e.getMessage() == null ? e.toString() : e.getMessage();\n                    if (e instanceof Nsp.Refused) k.plain = ((Nsp.Refused) e).plain;\n                    android.util.Log.w(\"nxnative\", \"[RED] Add game: \" + g.getName() + \": \" + e);\n                    return;\n                }\n                String why = Profile.missing(k.id, null);\n                if (why != null) { k.error = why; return; }\n                k.name = Profile.of(k.id).name;"
+      ],
+      [
+        2211,
+        2,
+        "            }",
+        "            } catch (RuntimeException problem) {\n                k.error = problem.toString();\n            } finally {\n                runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) added(k); });\n            }"
+      ],
+      [
+        2216,
+        61,
+        "    private void added(List<Pick> picks, boolean single) {",
+        "    private void added(Pick k) {\n        if (k.error != null) {\n            if (k.plain != null) Ui.explain(this, Tx.s(R.string.home_cannot_use_this_nsp), k.plain, k.error).setPositiveButton(android.R.string.ok, null).show();\n            else error(k.error);\n            return;\n        }\n        askReplace(k.name, k.game, k.others, replace -> {\n            if (k.pack != null) { addWithPack(k.game, k.id, k.pack.dir, replace); return; }\n            if (k.found != null && k.found.error == null) {\n                if (k.found.build >= 0 && k.found.build != k.found.version)\n                    android.util.Log.i(\"nxnative\", \"Add game: \" + k.game.getName() + \" \" + DumpLayout.name(k.found.version) + \" is \" + Profile.of(k.id).buildName(k.found.build) + \" by its build IDs\");\n                Ondevice.prepare(this, k.game, false);\n                return;\n            }   // a dump of a supported build: Prepare makes its pack\n            if (k.found != null && k.found.otherBuild) { Ondevice.prepare(this, k.game, false); return; }   // a build this app does not list: Prepare says so and offers Try anyway\n            pendingGame = k.game;\n            pendingId = k.id;\n            String what = Nup.isNup(k.game) ? \".nup\" : \"folder\";\n            // Why Prepare cannot start from it (another build than this app's, an incomplete dump), plainly; a pack made elsewhere can still be picked\n            String why = k.found != null && k.found.error != null ? k.found.error\n                    : Tx.s(R.string.home_no_pack_found_for_this, what);\n            Ui.explain(this, Tx.s(R.string.home_no_pack_for_this_what, what), Tx.s(R.string.home_pick_a_pack_folder_hint, why, what),\n                            k.found != null ? k.found.detail : \"\")\n                    .setPositiveButton(android.R.string.ok, null)\n                    .setNeutralButton(Tx.s(R.string.home_pick_a_pack_folder), (d, w) -> pickFolder(PICK_PACK, Tx.s(R.string.home_pick_the_pack_folder_android))).show();\n        });\n    }\n\n    /** Confirm switching to another build. Only change the active entry when its pack is accepted. */"
+      ],
+      [
+        2280,
+        6,
+        "        StringBuilder s = new StringBuilder();",
+        "        for (Game o : others) dirs.add(o.gameDir);\n        new PadFocus.Builder(this).setTitle(Tx.s(R.string.home_replace_name, name))\n                .setMessage(PrepareText.korean()\n                        ? game.getName() + \" 파일로 변경할까요? 기존 게임 파일과 저장 데이터는 삭제되지 않습니다.\"\n                        : \"Use \" + game.getName() + \"? Your current game file and saves will be kept.\")\n                .setPositiveButton(Tx.s(R.string.home_replace), (d, w) -> then.accept(dirs))"
+      ],
+      [
+        2289,
+        10,
+        "    /** These game paths' list entries go (exact paths, as the list keeps them); nothing o",
+        ""
+      ],
+      [
+        2513,
+        5,
+        "        Ondevice.playTakesLead(this);   // a running shader check stops and waits at the f",
+        "        if (!GameReturn.canStart(this)) return;\n        PragmaHome.starting(this);\n        Ondevice.playTakesLead(this);   // a running shader check stops and waits at the front of the line; the game does not wait for it\n        Game.touch(this, g);   // the entry played last is the one kept if the list ever holds this game twice"
+      ],
+      [
+        2524,
+        51,
+        "    /** The overlay's master switch and its items (Overlay.rows); the main screen's switch",
+        "    static String capLabel(int v) { return v < 0 ? Tx.s(R.string.home_default) : v == 0 ? Tx.s(R.string.game_the_game_s_own) : v + \" fps\"; }\n"
+      ],
+      [
+        2609,
+        57,
+        "",
+        ""
+      ]
+    ]
+  },
+  "android/app/src/main/java/dev/nxnative/android/Game.java": [
     [
-      "    private final List<Game> games = new ArrayList<>();",
-      "    private final List<Game> games = new ArrayList<>();\n    private PragmaHome standalone;\n    int homeCategory;\n    void chooseDriver() { GpuDriver.dialog(this, PICK_DRIVER); }\n    void exportRun() { shareLog(PragmaProfile.ID); }\n    void checkHome(Game g, TextView status, Ui.Action play, LinearLayout info) {\n        check(g, status, play, info);\n    }\n\n    private Game primaryGame() {\n        for (Game g : games) if (PragmaProfile.ID.equalsIgnoreCase(g.titleId)) return g;\n        return null;\n    }\n    private void coldStart() {\n        Game g = primaryGame();\n        if (g == null || !PragmaHome.allowQuick(this) || Ondevice.showing() || Ondevice.busy(this)) return;\n        // A missing file, stale prep or incomplete shader build must leave the picker reachable.\n        PragmaHome screen = standalone;\n        new Thread(() -> {\n            if (!Game.ready(g)) return;\n            runOnUiThread(() -> {\n                if (screen == standalone && resumed && !isFinishing() && !isDestroyed()\n                        && onHome() && PragmaHome.quick(this) && !Ondevice.showing() && !Ondevice.busy(this))\n                    launch(g);\n            });\n        }, \"prg-auto\").start();\n    }"
-    ],
-    [
-      "        super.onCreate(saved);",
-      "        super.onCreate(saved);\n        PragmaHome.setup(this);\n        homeCategory = saved == null ? 0 : saved.getInt(\"prg_category\", 0);"
-    ],
-    [
-      "        out.putBoolean(\"settings\", settingsPage);",
-      "        out.putBoolean(\"settings\", settingsPage);\n        out.putInt(\"prg_category\",homeCategory);"
-    ],
-    [
-      "        if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); GameReturn.back(this, getIntent()); }   // start() reads no_pause from getIntent() too; GameReturn: Home made anew by the app's icon while a game runs",
-      "        if (saved == null) {\n            setIntent(gated(getIntent()));\n            fromIntent(getIntent());\n            if (GameReturn.returning(getIntent())) PragmaHome.returned(this);\n            else if (!GameReturn.back(this, getIntent()) && GameReturn.plainStart(getIntent()))\n                frame.post(this::coldStart);\n        }"
-    ],
-    [
-      "        super.onNewIntent(i);",
-      "        super.onNewIntent(i);\n        if (GameReturn.returning(i)) {\n            setIntent(i);\n            PragmaHome.returned(this);\n            page(false);\n            refresh();\n            return;\n        }"
-    ],
-    [
-      "    private void start(Game g) {",
-      "    private void start(Game g) {\n        if (!GameReturn.canStart(this)) return;\n        PragmaHome.starting(this);"
-    ],
-    [
-      "    @Override public boolean dispatchKeyEvent(KeyEvent e) {",
-      "    @Override public boolean dispatchKeyEvent(KeyEvent e) {\n        if (standalone != null && onHome() && standalone.keys(e)) return true;"
-    ],
-    [
-      "        while (frame.getChildCount() > 1) frame.removeViewAt(1);",
-      "        while (frame.getChildCount() > 1) frame.removeViewAt(1);\n        standalone = null;\n        bananas.setVisibility(View.GONE);\n        frame.setBackgroundColor(0xff061523);\n        if (onHome() && !advancedOpen) {\n            hint = null; overlayRow = null; accessCard = null; selectedTile = null;\n            Ondevice.closeSheet();\n            gameBox = new LinearLayout(this);\n            gameBox.setOrientation(LinearLayout.VERTICAL);\n            frame.addView(PragmaHome.background(this), new FrameLayout.LayoutParams(-1,-1));\n            frame.addView(gameBox, new FrameLayout.LayoutParams(-1,-1));\n            Ondevice.attach(this);\n            refresh();\n            return;\n        }"
-    ],
-    [
-      "        bananas.setRunning(true);",
-      "        bananas.setRunning(false);\n        if (standalone != null) standalone.refreshValues();"
-    ],
-    [
-      "        if (gameBox == null) return;\n        if (BuildConfig.DEBUG && Prefs.demoGames(this)) { refreshDemo(); return; }",
-      "        if (gameBox == null) return;\n        if (onHome() && !advancedOpen) {\n            gameBox.removeAllViews();\n            workTiles.clear();\n            standalone = new PragmaHome(this, primaryGame(), homeCategory);\n            gameBox.addView(standalone, new LinearLayout.LayoutParams(-1, -1));\n            return;\n        }\n        if (BuildConfig.DEBUG && Prefs.demoGames(this)) { refreshDemo(); return; }"
-    ],
-    [
-      "                if (info.getParent() == null) return;",
-      "                if (info.getParent() == null || (standalone != null && !standalone.owns(play))) return;"
+      "                boolean drop = same.contains(i) || replace != null && replace.contains(x.gameDir);",
+      "                // A single active slot per title. Replace only the reference, never files or saves.\n                boolean drop = same.contains(i) || replace != null && replace.contains(x.gameDir)\n                        || PragmaProfile.ID.equalsIgnoreCase(g.titleId) && g.titleId.equalsIgnoreCase(x.titleId);"
     ]
   ]
 }

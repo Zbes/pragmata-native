@@ -14,9 +14,25 @@ for patch in sorted((root/'patches').glob('*.json')):
     for path, edits in json.loads(patch.read_text(encoding='utf8')).items():
         f=resolve(path)
         s=f.read_text('utf8')
-        for before, after in edits:
-            if s.count(before)!=1: raise ValueError((patch, path, before[:90], s.count(before)))
-            s=s.replace(before,after)
+        if isinstance(edits, dict):
+            # Large launcher removals use [first line (1-based), count, prefix, replacement].
+            # Validate the entire original blob, including the sections being removed.
+            data = s.encode('utf8')
+            blob = hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+            if blob != edits['blob']: raise ValueError((patch, path, blob))
+            lines = s.split('\n')
+            limit = len(lines)
+            for first, count, anchor, replacement in reversed(edits['ranges']):
+                i = first - 1
+                if i < 0 or count < 0 or i+count > limit or not lines[i].startswith(anchor):
+                    raise ValueError((patch, path, first, anchor))
+                lines[i:i+count] = replacement.split('\n') if replacement else []
+                limit = i
+            s = '\n'.join(lines)
+        else:
+            for before, after in edits:
+                if s.count(before)!=1: raise ValueError((patch, path, before[:90], s.count(before)))
+                s=s.replace(before,after)
         f.write_text(s,encoding='utf8',newline='\n')
         print('Applied',patch.name,path)
 for src in (root/'overlay').rglob('*'):

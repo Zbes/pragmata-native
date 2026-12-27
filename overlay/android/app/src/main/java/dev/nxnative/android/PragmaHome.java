@@ -32,7 +32,6 @@ final class PragmaHome extends LinearLayout {
     private ProgressBar progress;
     private View selected;
     private Ui.Action start;
-    private Runnable poll;
     private int tab;
 
     static SharedPreferences local(Context c) { return c.getSharedPreferences("pragmata_launch", Context.MODE_PRIVATE); }
@@ -101,35 +100,6 @@ final class PragmaHome extends LinearLayout {
         v.setEllipsize(TextUtils.TruncateAt.END);
         return v;
     }
-    private static final class Backdrop extends View {
-        private final Bitmap art;
-        private final Paint ink = new Paint(Paint.FILTER_BITMAP_FLAG);
-        private Shader wash;
-        private final Rect src = new Rect(), dst = new Rect();
-        Backdrop(Context c) {
-            super(c);
-            art = BitmapFactory.decodeResource(getResources(),R.drawable.pragmata);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-            wash = new LinearGradient(0,0,w,h*0.16f,new int[]{0xff021524,0xf0052337,0xb3001b32,0x9603182a},
-                    new float[]{0,0.29f,0.65f,1},Shader.TileMode.CLAMP);
-            int s = Math.max((int)(h*1.30f),(int)(w*0.70f));
-            int x = w>h ? w-(int)(s*.85f) : w-(int)(s*.64f);
-            src.set(0,art.getHeight()/5,art.getWidth(),art.getHeight());
-            dst.set(x,0,x+s,(int)(s*.8f));
-        }
-        @Override protected void onDraw(Canvas c) {
-            c.drawColor(0xff154672);
-            ink.setShader(null); ink.setColor(0xffffffff);
-            c.drawBitmap(art,src,dst,ink);
-            ink.setShader(wash); c.drawRect(0,0,getWidth(),getHeight(),ink);
-            ink.setShader(null); ink.setColor(0x3800101b);
-            c.drawRect(0,0,getWidth(),getHeight(),ink);
-        }
-    }
-    static View background(Context c) { return new Backdrop(c); }
-
     PragmaHome(MainActivity a, Game game, int category) {
         super(a); this.a=a; this.game=game;
         ko="ko".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
@@ -179,8 +149,8 @@ final class PragmaHome extends LinearLayout {
             area.addView(bar,weighted(.91f));
             line(area,true);
         }
-        String[] names = ko ? new String[]{"그래픽","조작","언어","데이터","시스템"} :
-                                new String[]{"Graphics","Controls","Language","Data","System"};
+        String[] names = ko ? new String[]{"그래픽","조작·언어","데이터","시스템"} :
+                                new String[]{"Graphics","Input & language","Data","System"};
         for (int i=0;i<names.length;i++) {
             int index=i;
             TextView b=label(names[i],narrow?72:0);
@@ -205,7 +175,7 @@ final class PragmaHome extends LinearLayout {
         help=word("",low?12:14,WHITE,false);
         help.setLineSpacing(0,1.28f);
         help.setPadding(0,d(7),0,0);
-        if(narrow) {help.setMaxLines(3);help.setEllipsize(TextUtils.TruncateAt.END);}
+        if(narrow) {help.setMaxLines(low ? 1 : 3);help.setEllipsize(TextUtils.TruncateAt.END);}
         if(narrow) info.addView(help);
         else {
             ScrollView detail=new ScrollView(a);
@@ -227,6 +197,7 @@ final class PragmaHome extends LinearLayout {
         }
         area.addView(info,narrow?new LayoutParams(M,W):weighted(1.42f));
         bottom();
+        refreshProgress();
         show(Math.max(0,Math.min(names.length-1,category)));
         post(()->{ requestApplyInsets(); if (!isInTouchMode() && !rows.isEmpty()) rows.get(0).requestFocus(); });
     }
@@ -246,7 +217,7 @@ final class PragmaHome extends LinearLayout {
         status.setMaxLines(1);
         status.setEllipsize(TextUtils.TruncateAt.END);
         if (preparing) {
-            jobText=word("",13,WHITE,false); jobText.setMaxLines(1);
+            jobText=word("",narrow?12:13,WHITE,false); jobText.setMaxLines(narrow ? 2 : 1);
             jobText.setEllipsize(TextUtils.TruncateAt.END); meta.addView(jobText);
             progress=meter();meta.addView(progress,new LayoutParams(M,d(8)));
             press(meta,()->Ondevice.sheet(a));
@@ -272,24 +243,14 @@ final class PragmaHome extends LinearLayout {
         addView(foot,new LayoutParams(M,W));
         if (game!=null && !preparing) a.checkHome(game,status,start,meta);
     }
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if(preparing) {
-            poll=new Runnable() { @Override public void run() {
-                if(!isAttachedToWindow() || !Ondevice.showing()) return;
-                String s=Ondevice.progressLine();
-                float p=Ondevice.progress();
-                jobText.setText((p>=0 ? Math.round(100*p)+"%   " : "") + s);
-                progress.setIndeterminate(p<0);
-                if(p>=0)progress.setProgress(Math.round(1000*p));
-                postDelayed(this,750);
-            }};
-            post(poll);
-        }
-    }
-    @Override protected void onDetachedFromWindow() {
-        if(poll!=null) removeCallbacks(poll);
-        super.onDetachedFromWindow();
+    // Driven by the existing preparation panel. No second polling loop while the app is hidden.
+    void refreshProgress() {
+        if(!preparing || !Ondevice.showing()) return;
+        float p = Ondevice.progress();
+        String label = (p >= 0 ? Math.round(100*p) + "%   " : "") + Ondevice.progressLine();
+        if (!TextUtils.equals(jobText.getText(), label)) jobText.setText(label);
+        progress.setIndeterminate(p < 0);
+        if (p >= 0) progress.setProgress(Math.round(1000*p));
     }
 
     private static final class SwitchTrack extends Drawable {
@@ -393,16 +354,15 @@ final class PragmaHome extends LinearLayout {
         }
         selected=null; list.removeAllViews(); refreshers.clear();rows.clear();scroll.scrollTo(0,0);
         if(tab==0)graphics();
-        else if(tab==1)controls();
-        else if(tab==2)languages();
-        else if(tab==3)data();
+        else if(tab==1) { controls(); languages(); }
+        else if(tab==2)data();
         else system();
         if(!isInTouchMode() && !rows.isEmpty()) rows.get(0).requestFocus();
     }
     boolean keys(KeyEvent e) {
         int k=e.getKeyCode();
         if(k==KeyEvent.KEYCODE_BUTTON_START) {
-            if(e.getAction()==KeyEvent.ACTION_UP)start.performClick();
+            if(e.getAction()==KeyEvent.ACTION_UP && start.isEnabled())start.performClick();
             return true;
         }
         int step=PadFocus.tabStep(k);
@@ -426,7 +386,6 @@ final class PragmaHome extends LinearLayout {
         toggle(l("성능 HUD","Performance HUD"),l("게임 위에 성능 정보를 표시합니다. 표시 항목은 게임의 사이드 메뉴에서 설정할 수 있습니다.","Display performance during play. Change the metrics in the in-game side menu."),
                 ()->PragmaProfile.hud(a),v->PragmaProfile.hud(a,v));
         link(l("GPU 드라이버","GPU driver"),l("기본 드라이버와 직접 설치한 드라이버를 선택합니다. 새 드라이버는 다음 실행부터 사용합니다.","Select the system driver or a driver you installed. Changes apply at launch."),a::chooseDriver);
-        if(game!=null)link(l("상세 설정","Advanced settings"),l("게임별 그래픽, 화면, 저장 데이터를 관리합니다.","Manage game graphics, display and saves."),()->a.manageGame(game));
     }
 
     private void controls() {
@@ -434,8 +393,6 @@ final class PragmaHome extends LinearLayout {
                 ()->Prefs.rumble(a,PragmaProfile.ID),b->Prefs.rumble(a,PragmaProfile.ID,b));
         link(l("버튼 배치","Button mapping"),l("컨트롤러 입력을 변경합니다. 런처에서는 L1·R1으로 분류를 바꾸고 방향키로 값을 변경할 수 있습니다.","Map controller buttons. In the launcher, switch tabs with L1/R1 and change values with the D-pad."),
                 ()->{if(game==null)PadMapUi.forDefault(a,()->{});else PadMapUi.forGame(a,game,()->{});});
-        toggle(l("메뉴 효과음","Menu sounds"),l("메뉴를 이동하거나 선택할 때 효과음을 재생합니다.","Play sounds when moving or selecting menu items."),
-                ()->Prefs.uiSounds(a),v->Prefs.uiSounds(a,v));
     }
     private void languages() {
         row(l("게임 언어","Game language"),l("게임에 포함된 언어를 선택합니다. 일부 버전에서 지원하지 않는 언어는 적용되지 않을 수 있습니다.","Select a language supplied by the game. Availability depends on your game version."),()->{
@@ -450,12 +407,24 @@ final class PragmaHome extends LinearLayout {
                 n->Languages.apply(a,Languages.find(ko?Locale.ENGLISH:Locale.KOREAN)),false);
     }
     private void data() {
-        link(l("게임 파일 선택","Choose game file"),l("본인이 보유한 .nup 또는 .nsp 파일을 엽니다. 준비한 뒤에도 파일을 같은 위치에 두세요.","Select your .nup or .nsp file. Leave it in place after preparation."),a::pickNupHere);
-        link(l("폴더에서 추가","Add from folder"),l("보유한 게임의 폴더 또는 파일을 추가하고 기기에서 실행을 준비합니다.","Add a folder or file and prepare it on this device."),a::addGame);
+        boolean connected = PragmaDrive.configured(a);
+        link(l("Google Drive로 로그 전송","Send log to Google Drive"),
+                connected ? l("선택한 파일을 최신 실행 로그로 덮어씁니다. 게임 파일과 세이브는 보내지 않습니다.",
+                        "Replace the chosen document with your latest run log. Game files and saves stay on this device.")
+                    : l("Drive에서 저장할 폴더를 선택하세요. 다음부터 같은 파일에 최신 로그를 씁니다. 로그에는 기기 정보와 파일 경로가 포함될 수 있습니다.",
+                        "Choose a folder in Drive. Future sends replace the same file. Logs may include device details and paths."),
+                ()->PragmaDrive.send(a,false));
+        if (connected) link(l("전송 위치 변경","Change destination"),l("새 위치에 최신 로그를 저장합니다. 취소하면 기존 연결을 유지합니다.",
+                "Save the latest log in a new location. Cancel to keep the current connection."),()->PragmaDrive.send(a,true));
+        // While preparation owns the game, keep only the job, saves and log accessible.
+        if(!preparing) {
+            if(game!=null) link(l("게임 파일 변경","Change game file"),l("다른 .nup 또는 .nsp 파일을 선택합니다. 준비가 끝나도 파일을 같은 위치에 두세요.","Choose another .nup or .nsp file and keep it in place after preparation."), a::pickNupHere);
+            link(l("폴더에서 추가","Add from folder"),l("기본 게임과 업데이트가 있는 폴더를 선택합니다. 권한에 따라 기기 저장 공간에 복사할 수 있습니다.","Pick the folder with the base game and updates. A local copy may be needed depending on access."),a::openGameFolder);
+            if(game!=null) link(l("셰이더 준비","Prepare shaders"),l("셰이더를 확인하고 필요한 작업을 안내합니다. 전체 변환에는 시간이 오래 걸릴 수 있습니다.","Check shader preparation options. Building the full library can take a while."),()->a.prepareShaders(game));
+        }
         if(game!=null) {
             link(l("저장 데이터 백업","Back up save"),l("현재 사용자의 저장 데이터를 백업합니다.","Back up the current player's save."),()->SaveUi.backup(a,game));
-            link(l("저장 데이터 가져오기","Import save"),l("기존 앱에서 내보낸 저장 데이터를 선택합니다.","Select a save archive exported from another installation."),()->SaveUi.importPick(a,game));
-            link(l("게임 관리","Manage game"),l("게임 파일, 셰이더와 저장 데이터를 관리합니다.","Manage game files, shaders and saves."),()->a.manageGame(game));
+            if(!preparing) link(l("저장 데이터 가져오기","Import save"),l("기존 앱에서 내보낸 저장 데이터를 선택합니다.","Select a save archive exported from another installation."),()->SaveUi.importPick(a,game));
         }
         link(l("로그 내보내기","Export log"),l("최근 실행 기록을 선택한 앱으로 공유합니다.","Share the most recent run log with an app you select."),a::exportRun);
     }
@@ -467,7 +436,12 @@ final class PragmaHome extends LinearLayout {
                 .setMessage(l("720p, 30 FPS, GSR2 NEXT, 최적화, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore 720p, 30 FPS, GSR2 NEXT, Optimized and Korean. Turn off frame generation and enable the HUD."))
                 .setPositiveButton(android.R.string.ok,(d,w)->{PragmaProfile.reset(a);show(0);})
                 .setNegativeButton(android.R.string.cancel,null).show());
-        link(l("앱 상세 설정","App settings"),l("저장 공간, 사용자, 장치와 호환성 설정을 엽니다.","Open storage, player, device and compatibility settings."),()->a.page(true));
-        link(l("업데이트 확인","Check for updates"),l("브라우저에서 이 앱의 최신 정식 릴리즈를 엽니다.","Open this project's latest stable release in your browser."),()->a.openLink("https://github.com/Zbes/pragmata-native/releases/latest"));
+        link(l("업데이트 확인","Check for updates"),l("브라우저에서 최신 정식 버전을 확인합니다. 게임 준비가 끝난 뒤에 설치하세요.","View the latest release in your browser. Finish game preparation before updating."),()->{
+            if(Ondevice.busy(a)) {
+                Toast.makeText(a,l("게임 준비가 끝난 뒤 업데이트하세요.","Finish preparation before updating."),Toast.LENGTH_LONG).show();
+                return;
+            }
+            a.openLink("https://github.com/Zbes/pragmata-native/releases/latest");
+        });
     }
 }
