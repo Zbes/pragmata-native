@@ -63,7 +63,7 @@ jobs:
           cfg="$ANDROID_AVD_HOME/test.avd/config.ini"
           sed -i -E '/^hw.lcd.(width|height|density)[[:space:]]*=/d' "$cfg"
           printf '\nhw.lcd.width=800\nhw.lcd.height=1280\nhw.lcd.density=175\n' >> "$cfg"
-          emulator -avd test -no-window -no-snapshot -no-boot-anim -no-audio -gpu off -feature -Vulkan -no-metrics -memory 3072 >/tmp/avd.log 2>&1 &
+          emulator -avd test -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -feature -Vulkan -no-metrics -memory 3072 >/tmp/avd.log 2>&1 &
           pid=$!
           # Fail promptly when the emulator exits instead of waiting on adb.
           (while kill -0 "$pid" 2>/dev/null; do sleep 5; done; echo 'emulator process ended') &
@@ -86,7 +86,7 @@ jobs:
           adb shell settings put system accelerometer_rotation 0
           adb shell wm user-rotation lock 0
           adb shell setprop debug.hwui.renderer skiagl
-          sleep 23
+          sleep 27
           curl --retry 4 --retry-all-errors --max-time 180 -fsSL https://github.com/Zbes/pragmata-native/releases/download/0.1/pragmata-android-0.1.apk -o /tmp/previous.apk
           echo '938761c3f59c95befd7ad29a821340c1960f34e32b43d4042f556916e62843a0  /tmp/previous.apk' | sha256sum -c -
           if ! timeout 460 python3 -u tools/smoke.py delivery/pragmata-android-0.30.apk /tmp/previous.apk ||

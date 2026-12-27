@@ -67,15 +67,15 @@ def wait(*labels, portrait=False):
         if all(label in points for label in labels) and rotation in (None, "0" if portrait else "1"):
             return points
         if not points:
-            focus = next((line for line in sh("dumpsys","window").splitlines() if "mCurrentFocus=Window" in line), "")
+            focus = sh("dumpsys","window")
             if "Application Not Responding: com.google.android.apps.nexuslauncher" in focus:
                 print("Waiting for the Android system launcher to finish booting")
                 for node in root.iter("node"):
-                    if node.get("text")=="Wait":
+                    if node.get("text")=="Close app" and node.get("package")=="android":
                         x,y,u,v = map(int,re.findall(r"\d+",node.get("bounds")))
                         sh("input","tap",str((x+u)//2),str((y+v)//2))
                         break
-                time.sleep(4)
+                time.sleep(3)
         last = (rotation, list(points)[:55])
     raise RuntimeError(f"Expected {labels}, last UI: {last}")
 
