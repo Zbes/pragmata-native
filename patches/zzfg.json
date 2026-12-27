@@ -1,0 +1,164 @@
+{
+  "dm/gfx/vk_android/lsfg/lsfg.h": [
+    [
+      "typedef struct lsfg_chain lsfg_chain;",
+      "typedef struct lsfg_chain lsfg_chain;\nint prg_flow_enabled(void);\nvoid prg_flow_generate(lsfg_chain *c, VkCommandBuffer cb, uint64_t count);"
+    ]
+  ],
+  "dm/gfx/vk_android/lsfg/lsfg_chain.c": [
+    [
+      "struct lsfg_chain {",
+      "#include \"prg_flow.inc\"\nstruct lsfg_chain {\n    prg_flow lite;"
+    ],
+    [
+      "        goto init_layouts;",
+      "        if (!c->bad && prg_flow_enabled() && !prg_flow_init(&c->lite, V.pd, V.dev, ext,\n                c->frames[0]->view,c->frames[1]->view,out_views[0])) {\n            VRED(\"[PRG-FG] flow setup failed, retaining real frames\");\n            c->bad = 1;\n        }\n        goto init_layouts;"
+    ],
+    [
+      "        VLOG(\"ASTRA native FG: history",
+      "        if (prg_flow_enabled()) {\n            VLOG(\"[PRG-FG] Lite history %ux%u, motion %ux%u, GPU only\", ext.width,ext.height,(ext.width+15)/16,(ext.height+15)/16);\n            return c;\n        }\n        VLOG(\"ASTRA native FG: history"
+    ],
+    [
+      "    if (!c) return;\n    for (int i = 0; i < c->nimg; i++) {",
+      "    if (!c) return;\n    prg_flow_free(&c->lite,V.dev);\n    for (int i = 0; i < c->nimg; i++) {"
+    ],
+    [
+      "VkImage lsfg_chain_input(lsfg_chain *c, uint64_t count) {",
+      "void prg_flow_generate(lsfg_chain *c,VkCommandBuffer cb,uint64_t count) {\n    prg_flow_run(&c->lite,cb,(unsigned)(count & 1));\n}\nVkImage lsfg_chain_input(lsfg_chain *c, uint64_t count) {"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_framegen.c": [
+    [
+      "int vka_astra_native(void) {",
+      "// Restart-only engine selection. Live on/off still uses nxhost_framegen_set.\nint prg_flow_enabled(void) {\n#ifdef NX_LSFG\n    static _Atomic int cached = -1;\n    int flag = atomic_load(&cached);\n    if (flag < 0) {\n        const char *s = getenv(\"DM_PRG_FLOW\");\n        flag = s && !strcmp(s,\"1\");\n        atomic_store(&cached,flag);\n    }\n    return flag;\n#else\n    return 0;\n#endif\n}\nint vka_astra_native(void) {\n    if (prg_flow_enabled()) return 0;"
+    ],
+    [
+      "    return VKA_ENV(\"DM_VK_ASTRA_DUET\", 1) == 1",
+      "    return !prg_flow_enabled() && VKA_ENV(\"DM_VK_ASTRA_DUET\", 1) == 1"
+    ],
+    [
+      "    if (!device_ok()) return 0;",
+      "    if (prg_flow_enabled()) {\n        VkFormatProperties fp;\n        vk.vkGetPhysicalDeviceFormatProperties(V.pd,VK_FORMAT_R8G8B8A8_UNORM,&fp);\n        VkFormatFeatureFlags need = VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |\n              VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;\n        if ((fp.optimalTilingFeatures & need) != need) {\n            unavailable(\"%s\",\"Lite FG needs RGBA8 storage and linear sampling\"); return 0;\n        }\n        F.state=1;\n        VLOG(\"[PRG-FG] Lite x2 active, 16x16 motion blocks, no external DLL\");\n        return 1;\n    }\n    if (!device_ok()) return 0;"
+    ],
+    [
+      "F.chain = lsfg_chain_new(vka_astra_native() ?",
+      "F.chain = lsfg_chain_new((prg_flow_enabled() || vka_astra_native()) ?"
+    ],
+    [
+      "if (ok && !(ch = lsfg_chain_new(vka_astra_native() ?",
+      "if (ok && !(ch = lsfg_chain_new((prg_flow_enabled() || vka_astra_native()) ?"
+    ],
+    [
+      "if (!vka_astra_native()) { VkExtent2D pe;",
+      "if (!prg_flow_enabled() && !vka_astra_native()) { VkExtent2D pe;"
+    ],
+    [
+      "if (ok && !vka_astra_native()) {",
+      "if (ok && !prg_flow_enabled() && !vka_astra_native()) {"
+    ],
+    [
+      "    if (TA.n == 600) {",
+      "    if (TA.n == 90) {\n        if (prg_flow_enabled()) {\n            VLOG(\"[PRG-FG] Lite GPU average %.2f ms, peak %.2f ms over %u generated pairs\",TA.sum/TA.n,TA.max,TA.n);\n        } else"
+    ],
+    [
+      "    if (!on) {\n        fg_cfg_sync",
+      "    int lite = prg_flow_enabled();\n    if (lite) { mult=2; target=0; flow=100; }\n    if (!on) {\n        fg_cfg_sync"
+    ],
+    [
+      "    int native = vka_astra_native();",
+      "    int native = lite || vka_astra_native();"
+    ],
+    [
+      "    if (native && (!duet_now.pipe",
+      "    if (native && !lite && (!duet_now.pipe"
+    ],
+    [
+      "    int duet_gap = !duet_contiguous(F.duet_last, F.duet_ticket, duet_now, g_cur_ticket);",
+      "    // The lightweight path uses consecutive window frames only. Never interpolate\n    // through a paused, dropped or reordered frame, even if the average FPS is high.\n    static double lite_last;\n    double lite_now=game_t>0?game_t:tnow;\n    int duet_gap = lite ? (!F.duet_ticket || !g_cur_ticket || g_cur_ticket!=F.duet_ticket+1 ||\n                     lite_now<=lite_last || lite_now-lite_last>0.090)\n                 : !duet_contiguous(F.duet_last, F.duet_ticket, duet_now, g_cur_ticket);"
+    ],
+    [
+      "        if ((F.adapt.n_eval % 600) == 0",
+      "        if ((F.adapt.n_eval % 120) == 0"
+    ],
+    [
+      "    unsigned k = F.fi % NFG;",
+      "    unsigned k = F.fi % NFG;\n    if (lite && F.fr[k].submitted && vk.vkGetFenceStatus(V.dev,F.fr[k].fence)==VK_NOT_READY) {\n        // Do not add another wait to an already late game frame.\n        static unsigned late;\n        if (++late==1 || late%120==0) VLOG(\"[PRG-FG] busy slot, retained real frame %u times\",late);\n        F.warm_streak=0; F.hist_stale=1;\n        *real_only=1;\n        vka_tex_drop(im);\n        if(atomic_exchange(&g_state,2)!=2)reason(\"%s\",\"Lite FG waiting for GPU\");\n        vka_fps_fg(2,1); return 0;\n    }"
+    ],
+    [
+      "    if (duet_now.pipe) {\n        //",
+      "    if (lite) {\n        // Final game image includes its own UI. Motion confidence protects static pixels.\n        // The app HUD is drawn later by present_one.\n    } else if (duet_now.pipe) {\n        //"
+    ],
+    [
+      "    if (ng && (use_pre || cutg || force || duet_now.pipe)) {",
+      "    if (lite && ng) {\n        prg_flow_generate(F.chain, cb, count);\n        vka_barrier(cb);\n    } else if (ng && (use_pre || cutg || force || duet_now.pipe)) {"
+    ],
+    [
+      "        if (native) {\n            static unsigned submitted, resolved;",
+      "        if (lite) {\n            lite_last=lite_now;\n            static unsigned real, made;\n            real++;\n            if (ng) made++;\n            if ((ng && made==1) || real%120==0)\n                VLOG(\"[PRG-FG] Lite submitted=%u generated=%u input=%ux%u base=%.1f fps\",\n                     real,made,e.width,e.height,F.pacer.smoothed_interval>0?1.0/F.pacer.smoothed_interval:0.0);\n        } else if (native) {\n            static unsigned submitted, resolved;"
+    ],
+    [
+      "st2 == 1 ? (native ? \"Native FG x2\" : \"generating\")",
+      "st2 == 1 ? (lite ? \"Lite FG x2\" : native ? \"Native FG x2\" : \"generating\")"
+    ],
+    [
+      "    int f = flow < 0 ? 0 : flow > 100 ? 100 : flow;",
+      "    if (prg_flow_enabled()) { if (tag && n) snprintf(tag,n,\"Lite-x2\"); return 0xc2000000u; }\n    int f = flow < 0 ? 0 : flow > 100 ? 100 : flow;"
+    ],
+    [
+      "    if (lite && F.fr[k].submitted &&",
+      "    if (native && F.fr[k].submitted &&"
+    ],
+    [
+      "\"Lite FG waiting for GPU\"",
+      "\"FG waiting for GPU\""
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/Lsfg.java": [
+    [
+      "    static final String NATIVE = \"DM_VK_ASTRA_NATIVE_FG\";\n    private static boolean engines(String id) {\n        return PragmataGraphics.TITLE.equals(id) && PragmataGraphics.LAB.equals(BuildConfig.APPLICATION_ID);\n    }\n    static boolean nativeEngine(Context c, String id) {\n        return engines(id) && \"1\".equals(AdvancedSettings.effective(c, NATIVE, id));\n    }\n    // Preserve Night's original preference and keep the LSFG tuning independent.\n    // The renderer is latched at process start. Only enable/disable is live.\n    static void engine(Context c, String id, int mode) {\n        if (!engines(id) || mode < 0 || mode > 2) return;\n        SharedPreferences.Editor edit = prefs(c).edit();\n        edit.putBoolean(key(\"lsfg\", id), mode != 0);\n        edit.putString(AdvancedSettings.key(NATIVE, id), mode == 2 ? \"1\" : \"0\");\n        if (mode == 2) {\n            edit.putInt(Prefs.gameKey(\"fps_cap\", id), 30);\n            for (String k : new String[]{\"DM_VK_ASTRA_DUET\", \"DM_VK_ASTRA_DUET_HD\"})\n                if (\"0\".equals(AdvancedSettings.effective(c, k, id)))\n                    edit.putString(AdvancedSettings.key(k, id), \"1\");\n        }\n        edit.commit();\n    }",
+      "    static final String NATIVE = \"DM_VK_ASTRA_NATIVE_FG\";\n    private static boolean engines(String id) {\n        return PragmataGraphics.enabled(BuildConfig.APPLICATION_ID,id);\n    }\n    // The lightweight pipeline is selected at startup, independent of the live switch.\n    static boolean nativeEngine(Context c,String id) {\n        return engines(id) && prefs(c).getBoolean(key(\"prg_lite\",id),\n                !prefs(c).contains(key(\"lsfg_mult\",id)));\n    }\n    static boolean gsrMode(Context c,String id) {\n        return engines(id) && prefs(c).getBoolean(key(\"prg_gsr_fg\",id),false);\n    }\n    static int selected(Context c,String id) {\n        return !on(c,id) ? 0 : gsrMode(c,id) ? 3 : nativeEngine(c,id) ? 2 : 1;\n    }\n    static boolean imported(Context c) { return looksLikeDll(privateCopy(c)); }\n    static void engine(Context c,String id,int mode) {\n        if (!engines(id) || mode<0 || mode>3) return;\n        SharedPreferences.Editor e=prefs(c).edit();\n        e.putBoolean(key(\"lsfg\",id),mode!=0).putBoolean(key(\"prg_lite\",id),mode!=1);\n        e.putBoolean(key(\"prg_gsr_fg\",id),mode==3);\n        if (mode==1) e.putInt(key(\"lsfg_mult\",id),2).putInt(key(\"lsfg_target\",id),0)\n                .putInt(key(\"lsfg_flow\",id),50).putBoolean(key(\"lsfg_quality\",id),false);\n        e.commit();\n    }"
+    ],
+    [
+      "static final String[] KEYS = {\"lsfg\",",
+      "static final String[] KEYS = {\"prg_lite\", \"prg_gsr_fg\", \"lsfg\","
+    ],
+    [
+      "        if (nativeEngine(c, titleId)) return \"Native FG ×2\";",
+      "        if (nativeEngine(c, titleId)) return gsrMode(c,titleId)?\"GSR2 ×2\":\"Lite FG ×2\";"
+    ],
+    [
+      "        if (!tmp.renameTo(to)) throw new IOException(\"cannot replace \" + to);",
+      "        if (!looksLikeDll(tmp)) { tmp.delete(); throw new IOException(\"Invalid Lossless.dll\"); }\n        if (!tmp.renameTo(to)) { tmp.delete(); throw new IOException(\"cannot replace \" + to); }"
+    ],
+    [
+      "        File copy = privateCopy(c);",
+      "        File copy = privateCopy(c);\n        if (looksLikeDll(copy)) { note=Tx.s(R.string.game_lossless_dll_the_copy_picked); return copy; }"
+    ],
+    [
+      "        if (nativeEngine(c, titleId)) {\n            note = \"Native FG x2\";",
+      "        if (engines(titleId)) {\n            env.add(\"DM_PRG_FLOW=\"+(nativeEngine(c,titleId)&&!gsrMode(c,titleId)?\"1\":\"0\"));\n            env.add(\"DM_VK_ASTRA_NATIVE_FG=\"+(gsrMode(c,titleId)?\"1\":\"0\"));\n            if(gsrMode(c,titleId)) env.add(\"DM_VK_ASTRA_DUET=1\");\n        }\n        if (nativeEngine(c, titleId)) {\n            note = gsrMode(c,titleId)?\"GSR2 FG x2 / DUET\":\"Lite FG x2 / Ocarina\";"
+    ],
+    [
+      "                help.setText(Tx.s(select ? (nat ? R.string.prg_fg_native_help : R.string.prg_fg_choose) : R.string.prg_fg_live));",
+      "                help.setText(PragmaHud.korean(c) ? \"실행 중에는 선택한 방식만 켜거나 끌 수 있습니다. FPS는 원본, OUT은 표시 프레임입니다.\" :\n                        \"Toggle the chosen engine here. FPS shows game frames and OUT includes generated frames.\");"
+    ],
+    [
+      "Tx.s(R.string.prg_fg_lsfg), \"Native FG\"",
+      "Tx.s(R.string.prg_fg_lsfg), \"Lite FG\""
+    ],
+    [
+      "on.setText(prg ? (nativeEngine(c, titleId) ? \"Native FG ×2\" : Tx.s(R.string.prg_fg_lsfg)) : Tx.s(R.string.game_frame_generation_lsfg));",
+      "on.setText(gsrMode(c,titleId)?\"GSR2 FG ×2\":prg ? (nativeEngine(c,titleId) ? (PragmaHud.korean(c) ? \"경량 프레임 생성 ×2\" : \"Lite FG ×2\") : \"LSFG\") : Tx.s(R.string.game_frame_generation_lsfg));"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": [
+    [
+      "    void chooseDriver() { GpuDriver.dialog(this, PICK_DRIVER); }",
+      "    void chooseDriver() { GpuDriver.dialog(this, PICK_DRIVER); }\n    void importLossless() {\n        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(\"*/*\");\n        try { startActivityForResult(i,PICK_DLL); }\n        catch (android.content.ActivityNotFoundException ex) {\n            Toast.makeText(this,\"Android DocumentsUI\",Toast.LENGTH_SHORT).show();\n        }\n    }"
+    ],
+    [
+      "            String err = Lsfg.install(this, data.getData());",
+      "            String err = Lsfg.install(this, data.getData());\n            if (standalone!=null) standalone.refreshValues();"
+    ]
+  ]
+}

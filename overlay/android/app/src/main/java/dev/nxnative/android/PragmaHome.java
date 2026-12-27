@@ -388,12 +388,32 @@ final class PragmaHome extends LinearLayout {
         row(l("프레임 레이트","Frame rate"),l("게임 프레임의 상한입니다. 30 FPS를 유지하려면 한 프레임을 약 33.3ms 안에 처리해야 합니다.","Caps real frames. A steady 30 FPS needs a frame every 33.3 ms."),
                 ()->PragmaProfile.fps(a)+" FPS",n->{int k=0;for(int i=0;i<rates.length;i++)if(rates[i]==PragmaProfile.fps(a))k=i;
                     PragmaProfile.fps(a,rates[Math.floorMod(k+n,rates.length)]);},false);
-        choose(l("3D 업스케일링","Reconstruction"),
-                l("3D 장면을 게임 화면 크기로 복원합니다. 바이리니어가 가볍고 GSR2 NEXT는 이전 프레임을 활용합니다. 720p 입력에서 바이리니어는 1:1입니다.",
-                  "Bilinear is lightest. GSR2 NEXT uses frame history. Bilinear at 720p input is 1:1."),
-                new String[]{"GSR2 NEXT","GSR2 Classic","FSR 1","FSR 3.1",l("바이리니어","Bilinear")},()->PragmaProfile.scaler(a),n->PragmaProfile.scaler(a,n));
+        String[] scalers={"GSR2 NEXT","GSR2 Classic","FSR 1","FSR 3.1",l("바이리니어","Bilinear")};
+        row(l("3D 업스케일링","Reconstruction"),
+                l("GSR2 NEXT는 이전 화면으로 계단과 깜빡임을 줄입니다. 720p 원본 1:1은 시간축 보정을 생략하고 최종 확대 필터만 사용합니다.",
+                  "GSR2 NEXT uses frame history to reduce shimmer. At 720p, 1:1 skips temporal reconstruction before the display filter."),
+                ()->PragmaProfile.size(a)==4 && PragmaProfile.scaler(a)==4?l("원본 1:1","Native 1:1"):scalers[PragmaProfile.scaler(a)],
+                n->PragmaProfile.scaler(a,Math.floorMod(PragmaProfile.scaler(a)+n,scalers.length)),false);
         choose(l("화면 확대 필터","Display filter"),l("마지막 확대 단계에 적용합니다. 선명도는 SGSR 1, 낮은 부하는 바이리니어를 권장합니다.","Final scaling pass. Choose SGSR 1 for sharper edges or Bilinear to minimize work."),
                 new String[]{l("바이리니어","Bilinear"),"SGSR 1",l("바이큐빅","Bicubic"),"FSR 1"},()->PragmaProfile.filter(a),n->PragmaProfile.filter(a,n));
+        row(l("프레임 생성","Frame generation"),
+                l("프리셋을 먼저 선택하세요. 경량 ×2는 두 화면을 비교합니다. GSR2 ×2는 3D 업스케일링 GSR2와 30 FPS에서 선택합니다(864p 제외). LSFG는 Lossless.dll이 필요합니다. 지연이나 잔상이 생길 수 있습니다.",
+                  "Set after choosing a preset. Lite ×2 estimates motion. GSR2 ×2 needs GSR2 at 30 FPS (except 864p). LSFG needs your own Lossless.dll. May add latency or ghosting."),
+                ()->{int x=Lsfg.selected(a,PragmaProfile.ID);
+                    return x==3?"GSR2 ×2":x==2?l("경량 ×2","Lite ×2"):x==1?"LSFG":l("사용 안 함","Disabled");},
+                n->{int x=Lsfg.selected(a,PragmaProfile.ID);
+                    int[] options=PragmaProfile.canGsrFg(a)?new int[]{0,2,3,1}:new int[]{0,2,1};
+                    int k=0;
+                    for(int i=0;i<options.length;i++)if(options[i]==x)k=i;
+                    int mode=options[Math.floorMod(k+n,options.length)];
+                    if(mode==1 && !Lsfg.imported(a)){
+                        new PadFocus.Builder(a).setTitle("LSFG")
+                            .setMessage(l("보유한 Lossless.dll을 선택한 뒤 LSFG를 다시 선택하세요. 파일은 앱 내부에 저장합니다. 실제 호환성은 게임 실행 시 확인합니다.",
+                                          "Import your Lossless.dll, then select LSFG again. The app keeps a private copy and checks compatibility at launch."))
+                            .setNegativeButton(android.R.string.cancel,null)
+                            .setPositiveButton(l("파일 선택","Choose file"),(d,v)->a.importLossless()).show();
+                    }else Lsfg.engine(a,PragmaProfile.ID,mode);
+                },false);
         toggle(l("성능 HUD","Performance HUD"),l("게임 위에 성능 정보를 표시합니다. 사이드 메뉴에서 표시 항목을 바꿀 수 있습니다.","Adjust the in-game performance readout in the side menu."),
                 ()->PragmaProfile.hud(a),v->PragmaProfile.hud(a,v));
         choose(l("HUD 배치","HUD layout"),l("가로형은 화면 너비에 맞춰 FPS와 프레임 시간, GPU 시간을 우선합니다. 게임 사이드 메뉴에서도 변경할 수 있습니다.","Horizontal layout prioritizes FPS, frame time and GPU time. Switch layouts in-game too."),
@@ -471,6 +491,9 @@ final class PragmaHome extends LinearLayout {
             link(l("저장 데이터 백업","Back up save"),l("현재 사용자의 저장 데이터를 백업합니다.","Back up the current player's save."),()->SaveUi.backup(a,game));
             if(!preparing) link(l("저장 데이터 가져오기","Import save"),l("기존 앱에서 내보낸 저장 데이터를 선택합니다.","Select a save archive exported from another installation."),()->SaveUi.importPick(a,game));
         }
+        if(!preparing) link(l("LSFG 파일 가져오기","Import LSFG file"),
+                l("보유한 Lossless.dll을 가져오거나 교체합니다. 경량 ×2에는 필요하지 않습니다.",
+                  "Import or replace your own Lossless.dll. Lite ×2 works without this file."),a::importLossless);
         link(l("로그 내보내기","Export log"),l("최근 실행 기록을 선택한 앱으로 공유합니다.","Share the most recent run log with an app you select."),a::exportRun);
     }
     private void system() {

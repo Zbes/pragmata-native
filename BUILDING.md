@@ -42,3 +42,9 @@ Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-ru
 ## 0.31 checks
 
 For 1080p runs inspect the engine resolution and fitted output, actual per-draw VRS counters, and the sampled `gpu prof:` breakdown. Compare identical camera, driver, thermal state and power profile. GPU queue waits overlap GPU execution. Do not add them to the GPU time. On the stock driver, check for the specific compatibility compile result before evaluating a gameplay trace. The same signing certificate and app ID are required to update 0.30.
+
+### Frame generation
+
+The two RGBA8 compute passes use [Ocarina Android's motion and warp shaders](https://github.com/Zbes/ocarina-native/tree/55638a4da221cb02390622698761b2b2432d2d14/dm/android/shaders) under the [included MIT license](overlay/dm/gfx/vk_android/lsfg/LICENSE.ocarina). The integration uses the existing GPL presentation chain, fences and adaptive pacing. GSR2 pairing and capability checks adapt the matching GPL source patch in [PRAGMATA Native 0.1.4](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.4-native) to this fork's 720p canvas and 360p, 558p and 720p inputs. The upstream patch SHA-256 is `45235681346754e7599f41f327d8972971149cf18994b80fb71d72a026212a63`. No upstream APK is needed for that change.
+
+After applying the patches, run `bash tools/check_fg.sh` with glslc, SPIR-V Tools, Vulkan headers, Mesa lavapipe, validation layers, AArch64 GCC and QEMU. This checks the actual Lite GPU passes on synthetic pixels and the identity of GSR2 motion snapshots on host and ARM64. These tests do not measure gameplay, handling by a physical driver or compatibility with a proprietary DLL.

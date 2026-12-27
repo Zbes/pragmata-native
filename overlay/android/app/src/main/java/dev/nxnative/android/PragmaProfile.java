@@ -36,7 +36,7 @@ final class PragmaProfile {
     private static void seed(SharedPreferences p, boolean reset) {
         SharedPreferences.Editor edit = p.edit();
         if (reset) {
-            edit.remove("prg_turnip_fast").remove("prg_frame_trace");
+            edit.remove("prg_turnip_fast").remove("prg_frame_trace").putBoolean(gameKey("prg_lite"),true).putBoolean(gameKey("prg_gsr_fg"),false);
             for (String key:DETAIL) edit.remove(graphicsKey(key));
             for (String key:new String[]{PRESENT,VRS,QCOM_SAFE}) edit.remove(graphicsKey(key));
             edit.putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100);
@@ -74,6 +74,13 @@ final class PragmaProfile {
         int i = Arrays.asList(SIZES).indexOf(read(c,OUTPUT_PROFILE));
         return i < 0 ? 1 : i;
     }
+    static boolean canGsrFg(Context c) {
+        int output=size(c);
+        return fps(c)==30 && scaler(c)<=1 && (output==0 || (output>=2 && output<=4));
+    }
+    static void checkFg(Context c) {
+        if(Lsfg.gsrMode(c,ID) && !canGsrFg(c)) Lsfg.engine(c,ID,0);
+    }
     static void size(Context c,int choice) {
         SharedPreferences.Editor edit = Prefs.of(c).edit().putString(graphicsKey(OUTPUT_PROFILE),SIZES[choice]);
         if (hd(SIZES[choice])) {
@@ -81,6 +88,7 @@ final class PragmaProfile {
             if (!Arrays.asList(FILTERS).contains(read(c,PRESENT))) edit.putString(graphicsKey(PRESENT),"sgsr1");
         }
         edit.commit();
+        checkFg(c);
     }
     static int filter(Context c) {
         int i = Arrays.asList(FILTERS).indexOf(read(c,PRESENT));
@@ -107,7 +115,7 @@ final class PragmaProfile {
         for (Map.Entry<String,String> entry:elite(i).entrySet())
             e.putString(graphicsKey(entry.getKey()),entry.getValue());
         e.putInt(gameKey("fps_cap"),30).putBoolean(gameKey("lsfg"),false)
-            .putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100).commit();
+            .putBoolean(gameKey("prg_lite"),true).putBoolean(gameKey("prg_gsr_fg"),false).putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100).commit();
     }
 
     static String detail(Context c,int n) {
@@ -136,6 +144,7 @@ final class PragmaProfile {
         if (cap != 60 && cap != 45 && cap != 40 && cap != 30 && cap != 20)
             throw new IllegalArgumentException("fps");
         Prefs.fpsCap(c, ID, cap == 60 ? 0 : cap);
+        checkFg(c);
     }
 
     // 0 Original, 1 Optimized, 2 Performance.
@@ -160,6 +169,7 @@ final class PragmaProfile {
     static void scaler(Context c, int choice) {
         if (choice < 0 || choice >= SCALERS.length) throw new IllegalArgumentException("scaler");
         PragmataSettings.set(c, ID, MODE, SCALERS[choice]);
+        checkFg(c);
     }
 
     static boolean hud(Context c) { return Prefs.overlay(c, ID); }

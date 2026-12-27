@@ -52,7 +52,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 성능 | 992 × 558 | 바이리니어 | 바이리니어 | 512 | 50% | 켜기 |
 | 균형 | 992 × 558 | GSR2 NEXT | SGSR 1 | 768 | 65% | 끄기 |
-| 화질 | 1280 × 720 | 1:1 | SGSR 1 | 768 | 80% | 끄기 |
+| 화질 | 1280 × 720 | GSR2 NEXT | SGSR 1 | 768 | 80% | 끄기 |
 | 저부하 | 640 × 360 | GSR2 NEXT | 바이리니어 | 512 | 50% | 켜기 |
 | 720p 경량 | 1280 × 720 | 1:1 | 바이리니어 | 384 | 50% | 켜기 |
 | 720p GSR1 | 1280 × 720 | 1:1 | SGSR 1 | 384 | 50% | 켜기 |
@@ -62,6 +62,15 @@
 - **퀄컴 호환 모드**는 기본으로 켜져 있습니다. 시스템 퀄컴 드라이버에서 초기 컴파일 충돌을 줄이기 위해 백그라운드 파이프라인 생성, 미리 컴파일, 그래픽 파이프라인 라이브러리, 일부 버퍼 최적화를 제한합니다. 처음 보는 장면에서 끊길 수 있습니다. 시스템 드라이버를 선택한 동안 호환 모드는 VRS보다 우선합니다. 설치한 Turnip을 선택하면 해당 제한을 해제합니다.
 - **30 FPS는 목표입니다.** 0.31의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
 - 로그의 `[PRG-HD] source request`는 요청, `[PRG-HD] evaluated`는 실제 3D 입력과 게임 화면 크기, `[PRG-HD] present`는 최종 표시 영역입니다. `[PRG-RE]`, `DLSS stand-in`과 함께 확인하세요.
+
+## 프레임 생성과 720p 화질
+
+- **화질**을 다시 선택하면 720p에서 GSR2 NEXT가 계단과 깜빡임을 보정한 뒤 SGSR 1로 확대합니다. 0.30의 기존 설정은 유지됩니다. 원본 1:1은 중간 단계의 시간축 보정을 생략하므로 선이 흔들려 보일 수 있습니다.
+- 프리셋을 고른 다음 **그래픽 → 프레임 생성**에서 설정하세요. 기본은 꺼짐입니다. FPS는 원래 게임 프레임이고 OUT은 생성분을 포함한 표시 속도입니다. 생성은 게임 시뮬레이션과 입력 속도를 높이지 않습니다. 지연, 잔상 또는 발열이 늘 수 있습니다.
+- **경량 ×2**는 오카리나에서 사용한 두 셰이더로 최근 두 화면의 움직임을 추정합니다. 720p 게임 화면에서 처리한 뒤 확대합니다. 별도 파일이 필요 없습니다. 로그의 `[PRG-FG]`에서 생성한 횟수와 GPU 시간을 확인할 수 있습니다.
+- **GSR2 ×2**는 원본 0.1.4 방식으로 깊이와 움직임을 재사용합니다. 30 FPS 상한, GSR2 NEXT 또는 Classic, 720p 게임 화면이 필요합니다. 864p는 제외됩니다. 입력 조건이 바뀌면 런처에서 꺼집니다. 장면 전환이나 처리 지연으로 자료가 맞지 않으면 원본 프레임을 표시합니다. `ASTRA DUET` 로그로 확인하세요.
+- **LSFG**는 **데이터 → LSFG 파일 가져오기**에서 보유한 Lossless.dll을 가져온 후 선택합니다. 초기값은 2배, 성능, 모션 해상도 50%입니다. DLL 호환성은 게임 시작 때 확인합니다. 파일은 포함하지 않습니다.
+- 방식 변경은 게임을 다시 실행해야 합니다. 사이드 메뉴에서는 현재 방식을 켜거나 끌 수 있습니다. 성능을 비교할 때는 동일한 장면과 드라이버에서 먼저 생성 없이 FPS와 GPU 시간을 기록하세요.
 
 ## 런처 배경
 
@@ -79,6 +88,8 @@ An unofficial, Korean-first Android launcher and ARM64 Vulkan host for your own 
 
 The default is GSR2 NEXT with a 640 × 360 base scene and 1280 × 720 output, Optimized quality and a 30 FPS game cap. Frame generation starts disabled. Hardware performance and full playthrough stability are unverified. No game data is included. See [BUILDING.md](BUILDING.md) for corresponding sources and reproduction steps.
 
+
+**Frame generation** is off by default. Pick a preset first. Lite ×2 uses two GPU passes from Ocarina. GSR2 ×2 requires GSR2 reconstruction at a 30 FPS cap and a 720p game canvas. LSFG requires your own Lossless.dll. The HUD separates game FPS from displayed OUT. The Quality preset now uses GSR2 NEXT at 720p. Select it again to opt in after updating.
 
 The optional **8 Elite preset** offers Performance (558p), Balanced (558p with GSR2 NEXT), Quality (720p), Light (360p), 720p Lite and 720p GSR1 with a 1080p display target. The last two presets keep 720p 1:1 with a 384 shadow map and differ only in the final filter (bilinear vs SGSR 1). All cap original frames at 30. Fine-tune reconstruction, display filter, shadows, AO, LOD and VRS independently. Experimental stock Qualcomm compatibility limits speculative pipeline creation and may increase first-use stalls. Compare with an installed Turnip driver. The 30 FPS target and driver behavior require device validation.
 
