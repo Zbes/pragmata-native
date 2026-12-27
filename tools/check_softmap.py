@@ -10,6 +10,10 @@ mem = (gfx / "vk_android/vka_mem.c").read_text(encoding="utf8")
 nvn = (gfx / "nvn/hle_nvn.c").read_text(encoding="utf8")
 
 
+start = mem.index("void vka_mem_direct_init(void) {")
+assert start < mem.index("if (V.prg_qcom_safe && !V.placed && V.fd_alias)",start) < mem.index("if (!V.bda || !V.sparse_buf",start)
+
+
 def section(src, first, after):
     start = src.index(first)
     return src[start:src.index(after, start)]
