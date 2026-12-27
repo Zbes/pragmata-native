@@ -1,0 +1,8 @@
+/runtime/
+/out/
+/source/
+*.apk
+*.jks
+*.dpapi
+*.p12
+*.pfx

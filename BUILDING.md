@@ -1,0 +1,33 @@
+# Building PRAGMATA Android 0.1
+
+This is an Android host, launcher and on-device preparation toolchain. No game files or device secrets are required to build it.
+
+## Sources
+
+This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.1 release](https://github.com/Zbes/pragmata-native/releases/tag/0.1) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
+
+The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https://github.com/0xm3trix/elden-native/commit/4b27fa280a5610ec08bc937db817cd44bc2e2103) to this host. Descriptor bytes, including padding and overlapping image slots, are checked against the previous implementation. No Elden-specific shader, memory layout or thermal policy is applied.
+
+## From a fresh checkout
+
+Use Linux, JDK 17, Android API 36, Build Tools 35 and 36, NDK 28.2.13676358, CMake 3.22.1, Ninja, zsh, .NET SDK 10 and Python 3.14. Set ANDROID_HOME to the SDK and put its command-line tools on PATH. Install packages listed in the Android workflow. Use a fresh, writable folder for each build.
+
+```sh
+git clone --branch 0.1 https://github.com/Zbes/pragmata-native.git
+cd pragmata-native
+git clone https://github.com/KintsugiVK/pragmata-android-lab.git runtime
+git -C runtime checkout --detach 9cdb99244787d919b218b8ffdb1dc5939e2636f7
+python3 -m pip install fonttools lz4 'capstone>=5,<6' zbic
+python3 tools/apply.py
+python3 tools/check_c2.py runtime
+(cd runtime && python3 -m unittest -v dm.tools.tests.test_android_gametask)
+bash tools/build.sh
+```
+
+The combined source archive already contains the patched `runtime/` tree. When using that archive, omit the two clones, checkout and `tools/apply.py`. The patcher checks the pinned revision and every replacement anchor, and decodes the launcher WebP without re-encoding it. Set `PRAGMATA_SOURCE_PACK=1` to build the packer dependencies from source using the lab's `android/ondevice/build.sh`. The normal build verifies the SHA-256 and signature of [PRAGMATA Native 0.1.3-native](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.3-native) and reuses the six ARM64 packer libraries and Python runtime only. The shader translator tree ID is checked before Gradle runs. The launcher, profile, host, preparation scripts and configuration are built here. The NPU module is off.
+
+The result is the unsigned APK `out/port.bin`. Sign your own build with Android SDK apksigner and your own Android key. The private release key is not part of this repository. APKs signed by another key cannot replace an installed release of the same package. For a fresh Android 14 emulator the UI test is `python3 tools/smoke.py /path/to/signed.apk`. This test changes the virtual screen size and rotation. Use a throwaway emulator.
+
+## Device validation
+
+Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-run defaults are GSR2 NEXT, 720p reconstructed output, 30 FPS game cap, optimized RE profile and frame generation disabled. Check the effective options and logged GPU path before comparing scenes. Measure repeat runs after preparation on the same game build, driver and power mode. Report frame times and stalls separately. The build and UI checks do not exercise gameplay, game saves, driver compatibility or sustained hardware performance.
