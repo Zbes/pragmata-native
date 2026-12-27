@@ -135,7 +135,9 @@ jobs:
                           System.out.println("PREVIEW_" + label + "=" + data.substring(i, Math.min(i+2400, data.length())));
                       if (label.equals("hudh") || label.equals("hudv")) {
                           int edge = 0;
-                          for (int x = 0; x < image.getWidth()/2; x++) {
+                          // The tablet taskbar can offset the centered dialog. Its narrow
+                          // vertical preview starts just right of the full screen midpoint.
+                          for (int x = image.getWidth()/8; x < 5*image.getWidth()/8; x++) {
                               int streak=0;
                               for (int y = image.getHeight()/4; y < 3*image.getHeight()/4; y++) {
                                   int c=image.getRGB(x,y);
