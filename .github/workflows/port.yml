@@ -1,0 +1,126 @@
+name: Publish PRAGMATA Android 0.31
+on:
+  push:
+    branches: [build-0.31]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.31
+          run-id: 52097077146
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.31
+          run-id: 52096649182
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo 'fe5cacfc54a52afa4c6fc2915e018da959a3407340f6c5b61c23a38b795c7692  pragmata-android-0.31.apk' | sha256sum -c -
+          echo 'd3ce8082a3fa0f609e37db7c6fea4de96d424798a3bd3ac704d8155296dc532f  pragmata-android-0.31-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.31.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.31.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='31' versionName='0.31'" /tmp/app
+          tar -tzf pragmata-android-0.31-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.31/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = 'eb4d145d0fd23ea69de3f188c54092bc843efbca'
+          test "$(gh api "$base/git/ref/heads/release/0.31" --jq .object.sha)" = 'eb4d145d0fd23ea69de3f188c54092bc843efbca'
+          test "$(gh api "$base/actions/runs/52097077146" --jq .head_sha)" = '9b2554c2256b3de6426e8086ac298f7aa302c964'
+          test "$(gh api "$base/actions/runs/52097077146" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52096649182" --jq .head_sha)" = 'eb4d145d0fd23ea69de3f188c54092bc843efbca'
+          test "$(gh api "$base/actions/runs/52096649182" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/17970519678" --jq .digest)" = 'sha256:31a1bdc443b045ef65e951b0fe51a817c0ddd94f233fa87fbbd5e6d48655cce0'
+          test "$(gh api "$base/actions/artifacts/17971490489" --jq .digest)" = 'sha256:38a09ba6a67409da2268bd7f189550d4f58d06cf7fcd3b8fc1ccc6847c5d65c2'
+          test "$(gh api "$base/releases/latest" --jq .tag_name)" = "0.30"
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.31")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.31 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.31/pragmata-android-0.31.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.31/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.31/pragmata-android-0.31-source.tar.gz)
+
+          Android 13 이상 ARM64용입니다. 게임 준비와 실행을 마친 후 **0.30 위에 덮어 설치**하면 됩니다. 앱을 지우지 마세요. 기존 설정이 유지되므로 새 프리셋을 쓰려면 직접 선택하세요. 본인 소유의 게임 파일이 필요합니다.
+
+          ### 720p 입력을 유지하고 두 필터 비교하기
+
+          **그래픽 → 8 Elite 프리셋**에서 하나를 고른 뒤 게임을 다시 실행하세요. 두 프리셋 모두 GSR2와 프레임 생성을 끄고 3D 입력 목표를 1280 × 720, 게임 화면을 720p, 출력 목표를 1920 × 1080으로 맞춥니다. 그림자 384, 원거리 디테일 50%, 선택적 VRS 요청과 실제 프레임 상한 30 FPS가 동일합니다.
+
+          | 프리셋 | 최종 확대 필터 | 추천 용도 |
+          | --- | --- | --- |
+          | 720p GSR1 | SGSR 1 | 윤곽과 선명도 우선 |
+          | 720p 경량 | 바이리니어 | 확대 비용 최소화 |
+
+          같은 드라이버와 장소에서 비교하세요. **GSR2 NEXT의 비용**을 따로 확인하려면 720p GSR1에서 **3D 업스케일링** 한 항목만 GSR2 NEXT로 바꾸세요. 화면 확대 필터는 SGSR 1을 유지합니다. **균형**은 992 × 558 입력과 다른 그림자 설정을 사용합니다. **30 FPS는 목표**이며 기기, 게임 버전과 장면에 따라 달라집니다.
+
+          **화질**은 이번부터 720p에서 GSR2 NEXT로 계단과 깜빡임을 보정한 뒤 SGSR 1로 확대합니다. 업데이트 후 화질을 다시 선택해야 합니다. 기존 1:1 설정은 그대로 남습니다.
+
+          ### 프레임 생성 선택
+
+          프리셋을 먼저 고른 뒤 **그래픽 → 프레임 생성**에서 선택하세요. 기본은 꺼짐입니다. 게임을 다시 실행한 뒤에는 사이드 메뉴에서 선택한 방식을 켜거나 끌 수 있습니다. **FPS**는 게임 프레임, **OUT**은 생성분을 포함한 표시 속도입니다. 원본 FPS가 낮으면 입력 지연과 잔상이 커질 수 있습니다.
+
+          - **경량 ×2**는 오카리나 방식으로 720p 화면 두 장에서 움직임을 추정해 중간 화면을 만듭니다. GSR1과 함께 쓸 수 있고 별도 파일은 필요 없습니다.
+          - **GSR2 ×2**는 원본 0.1.4에서 추가한 방식으로 게임의 깊이와 움직임을 이용합니다. 3D 업스케일링을 GSR2 NEXT 또는 Classic으로 설정하고 30 FPS 상한과 720p 게임 화면을 사용할 때 선택할 수 있습니다. 지연이 커지거나 데이터가 맞지 않으면 원본 프레임을 표시합니다. 이 포크의 558p와 720p 입력 지원은 실험 단계입니다.
+          - **LSFG**는 데이터 메뉴에서 본인이 보유한 Lossless.dll을 가져온 뒤 선택하세요. 파일은 포함되어 있지 않습니다. 실제 DLL 호환성은 별도 확인이 필요합니다.
+
+          ### 드라이버와 성능
+
+          - **퀄컴 호환 모드**에서 시스템 드라이버가 종료되던 지점의 계산 셰이더 한 개에 대해 앱의 파이프라인 캐시를 건너뛰고 컴파일러에 최적화 해제를 요청합니다. 실험 단계입니다. 실행이 중단되면 기존 Turnip을 선택하세요.
+          - **세부 조정 → Turnip 가속**에서 1080p 모드의 불필요한 저장과 대기를 줄입니다. 메모리 여유가 충분하면 추가로 약 200 MiB를 쓸 수 있습니다. 화면 깨짐이나 조작 지연이 있으면 끄고 다시 실행하세요.
+          - 선택적 VRS가 360p, 558p와 720p의 일부 3D 렌더링 단계도 확인합니다. **GPU 구간 기록**은 1080p 모드에서 240프레임마다 한 프레임을 측정합니다.
+
+          ### HUD와 앱 표시
+
+          - **그래픽 → HUD 배치**에서 커진 성능 HUD를 세로형이나 가로형으로 고를 수 있습니다. **HUD 미리보기**는 예시 값을 표시합니다. 게임 중에는 **사이드 메뉴 → 화면 → 가로형 성능 HUD**로 전환하세요.
+          - 앱 정보, 빌드 표시, 알림, 테마 아이콘과 공유 제목을 PRAGMATA에 맞췄습니다. 업데이트 호환성과 오픈소스 표기를 유지합니다.
+          - **데이터 → Google Drive로 로그 전송**은 직접 누를 때만 동작합니다. 같은 문서를 덮어쓸 수 있으니 비교용 기록은 **로그 내보내기**로 따로 보관하세요. 로그에는 기기 정보와 파일 경로가 포함될 수 있습니다.
+
+          합성 화면으로 경량 보간과 프레임 대응 검사를 진행했습니다. Android 14 가상 기기에서 업데이트, 설정 유지와 두 HUD 미리보기를 확인했습니다. Y700 실기 게임 구동, 시스템 드라이버 충돌 해결과 실제 FPS는 추가 확인이 필요합니다. APK에 게임 데이터나 키는 포함되지 않습니다.
+
+          ### English
+
+          Install over 0.30 after closing the game. Existing settings are retained. Choose **Graphics → 8 Elite preset → 720p GSR1** or **720p Lite**, then relaunch. Both target 720p to 1080p with a 30 FPS cap and differ only in the display filter. To isolate the temporal pass, change just **Reconstruction** from Bilinear to GSR2 NEXT. Quality now applies GSR2 NEXT at 720p. After selecting a preset, optionally enable Lite ×2 (Ocarina), GSR2 ×2 (motion and depth, 30 FPS cap) or LSFG (requires your own Lossless.dll). FPS counts original frames and OUT includes generated frames. This build adds a larger vertical or horizontal HUD, PRAGMATA branding, selective VRS coverage, GPU profiling and optional Turnip optimizations. The stock Qualcomm compiler workaround is experimental. An Android 14 emulator was used for upgrade and UI checks. Real-device compatibility and performance still require testing.
+
+          [Build and licenses](https://github.com/Zbes/pragmata-native/blob/0.31/BUILDING.md) · [Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) · [PRAGMATA Native](https://github.com/huseyinzol07/pragmata-native) · [Elden Native](https://github.com/0xm3trix/elden-native)
+          NOTES
+          gh release create 0.31 delivery/pragmata-android-0.31.apk delivery/pragmata-android-0.31-source.tar.gz --target eb4d145d0fd23ea69de3f188c54092bc843efbca --title 'PRAGMATA Android 0.31' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.31" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.31" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:fe5cacfc54a52afa4c6fc2915e018da959a3407340f6c5b61c23a38b795c7692","sha256:d3ce8082a3fa0f609e37db7c6fea4de96d424798a3bd3ac704d8155296dc532f"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.31 --jq .object.sha)" = 'eb4d145d0fd23ea69de3f188c54092bc843efbca'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.31
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.31.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.31-source.tar.gz" -o /tmp/public.tar.gz
+          echo 'fe5cacfc54a52afa4c6fc2915e018da959a3407340f6c5b61c23a38b795c7692  /tmp/public.apk' | sha256sum -c -
+          echo 'd3ce8082a3fa0f609e37db7c6fea4de96d424798a3bd3ac704d8155296dc532f  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
