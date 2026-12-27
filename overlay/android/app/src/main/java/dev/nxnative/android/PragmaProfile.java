@@ -93,7 +93,7 @@ final class PragmaProfile {
     // Never relabel or overwrite existing choices at upgrade. Match the effective values.
     static int preset(Context c) {
         if (fps(c)!=30 || Lsfg.on(c,ID)) return -1;
-        for(int i=0;i<5;i++){
+        for(int i=0;i<6;i++){
             boolean same = true;
             for (Map.Entry<String,String> e:elite(i).entrySet()) {
                 if (!e.getValue().equals(local(c,e.getKey(),null))) { same=false; break; }

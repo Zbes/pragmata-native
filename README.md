@@ -6,7 +6,7 @@
 
 ## 0.31 변경 사항
 
-- 기존 PRAGMATA Android 설치에 덮어 설치합니다. 0.30에서 선택한 프리셋과 개별 설정을 유지합니다. **그래픽 → 8 Elite 프리셋 → 720p 경량**은 3D 해상도를 유지하고 그림자와 복원 비용을 줄입니다. 직접 바꾼 설정은 프리셋을 다시 선택하면 해당 조합으로 돌아갑니다.
+- 기존 PRAGMATA Android 설치에 덮어 설치합니다. 0.30에서 선택한 프리셋과 개별 설정을 유지합니다. **그래픽 → 8 Elite 프리셋 → 720p 경량**은 3D 해상도를 유지하고 그림자와 복원 비용을 줄입니다. **720p GSR1**은 경량과 같은 설정으로 최종 확대에만 SGSR 1을 사용합니다. 두 프리셋 모두 GSR2를 끕니다. 같은 드라이버와 장면에서 비교하세요. 직접 바꾼 설정은 프리셋을 다시 선택하면 해당 조합으로 돌아갑니다.
 - **그래픽 → HUD 배치** 또는 게임 중 **사이드 메뉴 → 화면 → 가로형 성능 HUD**에서 세로형과 가로형을 전환합니다. HUD 미리보기는 예시 값입니다. 실제 FPS와 GPU 시간은 게임에서 확인하세요. 가로로 좁은 창에서는 일부 항목이 생략됩니다.
 - 앱 정보, 빌드 표시, 테마 아이콘, 알림과 공유 제목을 PRAGMATA에 맞췄습니다. 앱 데이터 경로와 라이선스 표기는 유지합니다.
 - **퀄컴 호환 모드**는 시스템 드라이버에서 컴파일 중 종료가 반복된 계산 셰이더 하나를 앱 캐시 없이 최적화 해제 요청으로 컴파일합니다. 로그의 `PRG QCOM SAFE compute begin/end`로 결과를 확인합니다. 실기에서 검증 전이므로 계속 종료되면 기존 Turnip을 선택하세요.
@@ -46,7 +46,7 @@
 
 ## Snapdragon 8 Elite · Y700 4세대
 
-업데이트하면 기존 설정을 유지합니다. 새 설치의 기본값은 640 × 360 → 1280 × 720, GSR2 NEXT, 엔진 최적화, 30 FPS, 성능 HUD 켜기입니다. **그래픽 → 8 Elite 프리셋**에서 먼저 성능을 선택하고 게임을 새로 실행하세요. 다섯 프리셋은 프레임 생성을 끄고 실제 게임 프레임 상한을 30으로 맞춥니다. 드라이버, 언어와 HUD는 유지합니다.
+업데이트하면 기존 설정을 유지합니다. 새 설치의 기본값은 640 × 360 → 1280 × 720, GSR2 NEXT, 엔진 최적화, 30 FPS, 성능 HUD 켜기입니다. **그래픽 → 8 Elite 프리셋**에서 먼저 성능을 선택하고 게임을 새로 실행하세요. 여섯 프리셋은 프레임 생성을 끄고 실제 게임 프레임 상한을 30으로 맞춥니다. 드라이버, 언어와 HUD는 유지합니다.
 
 | 프리셋 | 3D 입력 목표 | 720p 게임 화면 복원 | 1080p 표시 필터 | 그림자 | 원거리 디테일 | 선택적 VRS |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,9 +55,10 @@
 | 화질 | 1280 × 720 | 1:1 | SGSR 1 | 768 | 80% | 끄기 |
 | 저부하 | 640 × 360 | GSR2 NEXT | 바이리니어 | 512 | 50% | 켜기 |
 | 720p 경량 | 1280 × 720 | 1:1 | 바이리니어 | 384 | 50% | 켜기 |
+| 720p GSR1 | 1280 × 720 | 1:1 | SGSR 1 | 384 | 50% | 켜기 |
 
 - 약 560p는 16:9에 맞춰 558p로 지정했습니다. 게임 빌드와 크기 정보가 일치해야 적용됩니다. 16:10 고해상도 태블릿은 1920 × 1200 표면 안에 1920 × 1080 영상을 맞춥니다. 세로 모드나 작은 창에서는 창 크기에 맞춥니다.
-- 해상도, 3D 복원, 최종 필터, FPS와 세부 조정을 각각 바꿀 수 있습니다. **사용자 설정**은 다섯 조합과 다른 상태입니다. **세부 조정 → 엔진 기본값**은 그림자·음영·거리 값을 한 번에 다시 정합니다. VRS는 지원하는 드라이버와 해당 장면에서만 작동합니다.
+- 해상도, 3D 복원, 최종 필터, FPS와 세부 조정을 각각 바꿀 수 있습니다. **사용자 설정**은 여섯 조합과 다른 상태입니다. **세부 조정 → 엔진 기본값**은 그림자·음영·거리 값을 한 번에 다시 정합니다. VRS는 지원하는 드라이버와 해당 장면에서만 작동합니다.
 - **퀄컴 호환 모드**는 기본으로 켜져 있습니다. 시스템 퀄컴 드라이버에서 초기 컴파일 충돌을 줄이기 위해 백그라운드 파이프라인 생성, 미리 컴파일, 그래픽 파이프라인 라이브러리, 일부 버퍼 최적화를 제한합니다. 처음 보는 장면에서 끊길 수 있습니다. 시스템 드라이버를 선택한 동안 호환 모드는 VRS보다 우선합니다. 설치한 Turnip을 선택하면 해당 제한을 해제합니다.
 - **30 FPS는 목표입니다.** 0.31의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
 - 로그의 `[PRG-HD] source request`는 요청, `[PRG-HD] evaluated`는 실제 3D 입력과 게임 화면 크기, `[PRG-HD] present`는 최종 표시 영역입니다. `[PRG-RE]`, `DLSS stand-in`과 함께 확인하세요.
@@ -79,7 +80,7 @@ An unofficial, Korean-first Android launcher and ARM64 Vulkan host for your own 
 The default is GSR2 NEXT with a 640 × 360 base scene and 1280 × 720 output, Optimized quality and a 30 FPS game cap. Frame generation starts disabled. Hardware performance and full playthrough stability are unverified. No game data is included. See [BUILDING.md](BUILDING.md) for corresponding sources and reproduction steps.
 
 
-The optional **8 Elite preset** offers Performance (558p), Balanced (558p with GSR2 NEXT), Quality (720p), Light (360p) and 720p Lite (1:1 with a lighter shadow map and final filter) with a 1080p display target. All cap original frames at 30. Fine-tune reconstruction, display filter, shadows, AO, LOD and VRS independently. Experimental stock Qualcomm compatibility limits speculative pipeline creation and may increase first-use stalls. Compare with an installed Turnip driver. The 30 FPS target and driver behavior require device validation.
+The optional **8 Elite preset** offers Performance (558p), Balanced (558p with GSR2 NEXT), Quality (720p), Light (360p), 720p Lite and 720p GSR1 with a 1080p display target. The last two presets keep 720p 1:1 with a 384 shadow map and differ only in the final filter (bilinear vs SGSR 1). All cap original frames at 30. Fine-tune reconstruction, display filter, shadows, AO, LOD and VRS independently. Experimental stock Qualcomm compatibility limits speculative pipeline creation and may increase first-use stalls. Compare with an installed Turnip driver. The 30 FPS target and driver behavior require device validation.
 
 Finish preparation before installing 0.31 over 0.30. Use Graphics → HUD layout for horizontal and vertical views. Turnip acceleration and GPU profiling can be disabled in Detail. The stock Qualcomm compiler workaround and performance changes need validation on the device. The launcher caches promotional backgrounds from Xbox Wire on demand and falls back to local art offline. The shader ETA covers translation only.
 

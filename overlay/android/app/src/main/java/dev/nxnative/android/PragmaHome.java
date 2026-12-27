@@ -373,10 +373,10 @@ final class PragmaHome extends LinearLayout {
         return true;
     }
     private void graphics() {
-        String[] modes=ko?new String[]{"성능","균형","화질","저부하","720p 경량"}:new String[]{"Performance","Balanced","Quality","Light","720p Lite"};
+        String[] modes=ko?new String[]{"성능","균형","화질","저부하","720p 경량","720p GSR1"}:new String[]{"Performance","Balanced","Quality","Light","720p Lite","720p GSR1"};
         row(l("8 Elite 프리셋","8 Elite preset"),
-                l("30 FPS 목표 · 558p 성능·균형, 720p 화질·경량, 360p 저부하 중 선택하세요. 720p 경량은 3D 해상도를 유지하고 그림자와 확대 비용을 줄입니다. 다음 실행에 적용됩니다.",
-                  "Targets 30 FPS at 1080p. Performance and Balanced use 558p, Quality and 720p Lite use 720p, Light 360p. Customize in Detail. Applies on next launch."),
+                l("30 FPS 목표 · 720p 경량과 720p GSR1은 최종 확대 필터만 다릅니다. 경량은 바이리니어, GSR1은 SGSR 1로 1080p까지 확대합니다. 다음 실행에 적용됩니다.",
+                  "Targets 30 FPS. Only the final 1080p filter differs between 720p Lite (bilinear) and 720p GSR1 (SGSR 1). Applies on next launch."),
                 ()->{int i=PragmaProfile.preset(a);return i<0?l("사용자 설정","Custom"):modes[i];},
                 n->{int i=PragmaProfile.preset(a);PragmaProfile.preset(a,Math.floorMod((i<0&&n<0?0:i)+n,modes.length));},false);
         choose(l("3D → 출력 해상도","3D → output"),
