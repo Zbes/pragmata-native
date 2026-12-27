@@ -159,7 +159,7 @@ final class PragmaHud {
         example.setGravity(Gravity.CENTER);
         int pad=Math.round(c.getResources().getDisplayMetrics().density*12);
         example.setPadding(pad,pad,pad,pad);
-        Frame sample=new Frame().signal(GREEN).rate(30,30,false,33.3f
+        Frame sample=new Frame().signal(GREEN).rate(30,30,false,33.3f)
             .add("GPU","28.3 ms",GREEN,83).add("CPU","2.8 GHz",LILAC,84)
             .add("BAT","32° 76%",GOLD,87).add("APP","4.8 GB",MUTED,78)
             .add("RAM","8.5/16 GB",MUTED,101);

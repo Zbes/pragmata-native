@@ -3,6 +3,7 @@
 # Produces an unsigned, non-debuggable APK. Sign only after validation.
 set -euo pipefail
 root=$PWD
+python3 tools/fg_shaders.py
 cd "$root/runtime"
 test -f android/app/build.gradle
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
@@ -62,7 +63,7 @@ python3 dm/gfx/tools/xlate_tree.py --check-lib "$stage/lib/libdmsh_xlate.so"
 cd android/app
 bash gradlew --no-daemon --max-workers=3 --console=plain \
     -PnxGames=0400C76024710000 -PnxPlay=false -PnxLive=false \
-    -PnxCommon=true -PnxFsr4Npu=false -PnxPackEngine=native \
+    -PnxCommon=true -PnxLsfg=true -PnxFsr4Npu=false -PnxPackEngine=native \
     -PnxPackStage="$stage" -PnxPython="$(command -v python3)" \
     -PnxAppId=dev.pragmata.zbes -PnxLabel='PRAGMATA Android' \
     -PnxVersion=0.31 -PnxVersionCode=31 assembleRelease

@@ -1,0 +1,105 @@
+#version 450
+// Each block finds a displacement around the midpoint, not at an
+// endpoint. Coarse search followed by a one-pixel refinement. The
+// residual and improvement over zero motion are confidence signals.
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=0) uniform sampler2D previousFrame;
+layout(binding=1) uniform sampler2D currentFrame;
+layout(std430,binding=2) writeonly buffer Flow { vec4 motion[]; };
+shared float error[64];
+shared vec2 shift[64];
+shared float baseline;
+#ifndef FG_LEGACY
+// d runs from -6 to 6 with step 2. The +/-4 taps overlap on an
+// 11x11 lattice. Cache each coordinate just once per image, including
+// the five stationary taps, and keep the original score summation order.
+shared vec4 oldTap[121], newTap[121];
+const int tapIndex[5] = int[](60,36,40,80,84);
+void cachePair(int j, vec2 p, vec2 stepSize) {
+    vec2 uv = (p + 2.0*(vec2(j%11,j/11)-5.0)) * stepSize;
+    oldTap[j] = textureLod(previousFrame,uv,0);
+    newTap[j] = textureLod(currentFrame,uv,0);
+}
+float cachedScore(int delta, vec2 d) {
+    float sum = 0.0;
+    for (int i=0; i<5; ++i) {
+        int j = tapIndex[i];
+        vec3 diff = abs(oldTap[j-delta].rgb - newTap[j+delta].rgb);
+        sum += dot(diff,vec3(0.25,0.55,0.20));
+    }
+    return sum*0.2 + dot(d,d)*0.00012;
+}
+#endif
+
+float score(vec2 p, vec2 d, vec2 stepSize, bool seed) {
+    const vec2 tap[5] = vec2[](vec2(0), vec2(-4,-4), vec2(4,-4), vec2(-4,4), vec2(4,4));
+    float sum = 0.0;
+    for (int i=0; i<5; ++i) {
+        vec2 a = (p + tap[i] - d) * stepSize;
+        vec2 b = (p + tap[i] + d) * stepSize;
+        vec4 prev = textureLod(previousFrame,a,0);
+        vec4 curr = textureLod(currentFrame,b,0);
+#ifndef FG_LEGACY
+        if (seed) { oldTap[tapIndex[i]]=prev; newTap[tapIndex[i]]=curr; }
+#endif
+        vec3 diff = abs(prev.rgb - curr.rgb);
+        sum += dot(diff,vec3(0.25,0.55,0.20));
+    }
+    return sum * 0.2 + dot(d,d) * 0.00012;
+}
+void best(uint id, uint stride) {
+    for (uint n=stride; n>0u; n>>=1u) {
+        if (id<n && error[id+n]<error[id]) {
+            shift[id] = shift[id+n];
+            error[id] = error[id+n];
+        }
+        barrier();
+    }
+}
+void main() {
+    uint id=gl_LocalInvocationIndex;
+    vec2 p = vec2(gl_WorkGroupID.xy * 16u) + 8.0;
+    vec2 stepSize = 1.0 / vec2(textureSize(currentFrame,0));
+    vec2 d = 2.0 * (vec2(id%7u,id/7u) - 3.0);
+#ifdef FG_LEGACY
+    float cost = id<49u ? score(p,d,stepSize,false) : 2.0;
+    if (id==24u) baseline=cost;
+    shift[id] = d;
+    error[id] = cost;
+    barrier();
+#else
+    // Preserve the score's float rounding at the shared-memory boundary:
+    // confidence depends on the difference of two stored float32 values.
+    if (id==24u) baseline=score(p,d,stepSize,true);
+    barrier();
+#endif
+    // All costs are nonnegative. When the baseline cannot yield any
+    // confidence, skip both reductions for the whole workgroup.
+    if (baseline<=0.008) {
+        if (id==0u) motion[gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x] = vec4(0);
+        return;
+    }
+#ifndef FG_LEGACY
+    for (int j=int(id); j<121; j+=64)
+        if (j!=60 && j!=36 && j!=40 && j!=80 && j!=84) cachePair(j,p,stepSize);
+    barrier();
+    int delta = (int(id%7u)-3) + 11*(int(id/7u)-3);
+    shift[id] = d;
+    error[id] = id<49u ? cachedScore(delta,d) : 2.0;
+    barrier();
+#endif
+    best(id,32u);
+    vec2 center = shift[0];
+    barrier();
+    d = center + vec2(id%3u,id/3u) - 1.0;
+    shift[id] = d;
+    error[id] = id<9u ? score(p,d,stepSize,false) : 2.0;
+    barrier();
+    // Only nine candidates. Lanes 9..15 have sentinel costs.
+    best(id,8u);
+    if (id==0u) {
+        float valid = (1.0 - smoothstep(0.045,0.13,error[0])) *
+                      smoothstep(0.008,0.05,baseline-error[0]);
+        motion[gl_WorkGroupID.y*gl_NumWorkGroups.x+gl_WorkGroupID.x] = vec4(shift[0],valid,0);
+    }
+}

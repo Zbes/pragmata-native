@@ -1,0 +1,67 @@
+#version 450
+// Use current pixels at occlusions, on static overlays and across cuts.
+// Native HUD composition happens separately after interpolation.
+layout(local_size_x=8,local_size_y=8) in;
+layout(binding=0) uniform sampler2D previousFrame;
+layout(binding=1) uniform sampler2D currentFrame;
+layout(std430,binding=2) readonly buffer Flow { vec4 motion[]; };
+#ifdef FG_UNORM
+layout(binding=3,rgba8) writeonly uniform image2D middle;
+#else
+layout(binding=3,rgba16f) writeonly uniform image2D middle;
+#endif
+#ifndef FG_WARP_PLAIN
+shared vec4 neighbors[4];
+#endif
+void main() {
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size=textureSize(currentFrame,0);
+    ivec2 grid=(size+15)/16;
+#ifndef FG_WARP_PLAIN
+    // floor((p+.5)/16-.5) changes only at 8,24,40,... . An aligned
+    // 8x8 group shares four taps, including at a partial right/bottom edge.
+    // Do this before the bounds and static-pixel exits: all lanes must arrive.
+    int lane=int(gl_LocalInvocationIndex);
+    if (lane<4) {
+        ivec2 cell=(ivec2(gl_WorkGroupID.xy)+1)/2-1;
+        ivec2 q=clamp(cell+ivec2(lane&1,lane>>1),ivec2(0),grid-1);
+        neighbors[lane]=motion[q.y*grid.x+q.x];
+    }
+    barrier();
+#endif
+    if (any(greaterThanEqual(p,size))) return;
+    vec4 b=texelFetch(currentFrame,p,0);
+    vec3 a=texelFetch(previousFrame,p,0).rgb;
+    vec3 change=abs(a-b.rgb);
+    // Static pixels are always copied. Skip the interpolation.
+    if (max(change.x,max(change.y,change.z))<=0.008) {
+        imageStore(middle,p,b);
+        return;
+    }
+    vec2 f=(vec2(p)+0.5)/16.0-0.5;
+#ifdef FG_WARP_PLAIN
+    ivec2 cell=ivec2(floor(f));
+#endif
+    vec3 flow=vec3(0);
+    for(int i=0;i<4;++i) {
+        ivec2 delta=ivec2(i&1,i>>1);
+        vec2 weight=1.0-abs(fract(f)-vec2(delta));
+#ifdef FG_WARP_PLAIN
+        ivec2 q=clamp(cell+delta,ivec2(0),grid-1);
+        vec3 mv=motion[q.y*grid.x+q.x].xyz;
+#else
+        vec3 mv=neighbors[i].xyz;
+#endif
+        flow+=vec3(mv.xy,1.0)*(mv.z*weight.x*weight.y);
+    }
+    if (flow.z>0.25) {
+        vec2 d=flow.xy/flow.z;
+        vec2 pos=vec2(p)+0.5;
+        vec3 x=textureLod(previousFrame,(pos-d)/vec2(size),0).rgb;
+        vec3 y=textureLod(currentFrame,(pos+d)/vec2(size),0).rgb;
+        float residual=dot(abs(x-y),vec3(0.25,0.55,0.20));
+        float trust=1.0-smoothstep(0.035,0.13,residual);
+        b.rgb=mix(b.rgb,(x+y)*0.5,trust*smoothstep(0.25,0.55,flow.z));
+    }
+    imageStore(middle,p,b);
+}

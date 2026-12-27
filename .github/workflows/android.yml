@@ -32,7 +32,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           (yes || true) | "$sdk" --licenses > /dev/null
           "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' > /dev/null
-          sudo apt-get update -qq && sudo apt-get -y -qq install zsh ninja-build spirv-tools glslc gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user > /dev/null
+          sudo apt-get update -qq && sudo apt-get -y -qq install zsh ninja-build spirv-tools glslc mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user > /dev/null
           if ! dotnet --list-sdks | grep -q '^10\.'; then
             curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet.sh"
             bash "$RUNNER_TEMP/dotnet.sh" --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet"
@@ -49,6 +49,7 @@ jobs:
           qemu-aarch64 /tmp/prg-arm
           python3 tools/check_drivers.py runtime
           python3 tools/check_vrs.py runtime
+          bash tools/check_fg.sh
           for t in dsplanes poolslot rp_area; do
             src=runtime/dm/host/tests/t_android_$t.c
             gcc -std=gnu11 "$src" -lm -o /tmp/check-$t
