@@ -11,6 +11,10 @@
     [
       "    if (!vpool_on()) return 0;",
       "    if (!vpool_on()) {\n        if (!prg_vp_soft() || !vka_ok() || vka_hung()) return 0;\n        if (!prg_soft_covered(vpool_lo, vpool_hi, vaddr, size, paddr)) {\n            static _Atomic unsigned failures;\n            if (atomic_fetch_add_explicit(&failures, 1u, memory_order_relaxed) < 4)\n                VRED(\"PRG QCOM SAFE virtual pool uncovered range %#llx+%#llx\",\n                     (unsigned long long)vaddr, (unsigned long long)size);\n            return 0;\n        }\n        return 2; // software mapping only. Failed native mappings never reach here.\n    }"
+    ],
+    [
+      "    if (!V.bda || !V.sparse_buf || !V.sparse_aliased || V.guest_type == UINT32_MAX || !vks_on()) {",
+      "    // A device with FD-backed placement but no native placed maps can\n    // support sparse buffers. Never bypass its software virtual ranges.\n    if (V.prg_qcom_safe && !V.placed && V.fd_alias) {\n        VLOG(\"PRG QCOM SAFE direct GMEM off for FD-backed virtual pools\");\n        atomic_store_explicit(&g_direct_ready, -1, memory_order_release);\n        pthread_mutex_unlock(&g_pl);\n        return;\n    }\n    if (!V.bda || !V.sparse_buf || !V.sparse_aliased || V.guest_type == UINT32_MAX || !vks_on()) {"
     ]
   ],
   "dm/gfx/nvn/hle_nvn.c": [
