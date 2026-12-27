@@ -1,0 +1,45 @@
+name: PRAGMATA Android
+on:
+  push:
+    branches: [ci-pragmata-0.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: KintsugiVK/pragmata-android-lab
+          ref: 9cdb99244787d919b218b8ffdb1dc5939e2636f7
+          path: runtime
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Configure Android SDK and packer
+        shell: bash
+        run: |
+          set -eu
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          python -m pip install fonttools lz4 'capstone>=5,<6' zbic
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdk" --licenses > /dev/null
+          "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' > /dev/null
+          sudo apt-get update -qq && sudo apt-get -y -qq install zsh ninja-build spirv-tools glslc > /dev/null
+          if ! dotnet --list-sdks | grep -q '^10\.'; then
+            curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet.sh"
+            bash "$RUNNER_TEMP/dotnet.sh" --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet"
+            echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+          fi
+      - name: Apply changes to pinned source
+        run: python tools/apply.py
+      - name: Build ARM64 runtime and native packer
+        run: bash tools/build.sh
