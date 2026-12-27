@@ -1,10 +1,10 @@
-# Building PRAGMATA Android 0.31
+# Building PRAGMATA Android 0.32
 
 This is an Android host, launcher and on-device preparation toolchain. No game files or device secrets are required to build it.
 
 ## Sources
 
-This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.31 release](https://github.com/Zbes/pragmata-native/releases/tag/0.31) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
+This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.32 release](https://github.com/Zbes/pragmata-native/releases/tag/0.32) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
 
 The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https://github.com/0xm3trix/elden-native/commit/4b27fa280a5610ec08bc937db817cd44bc2e2103) to this host. Descriptor bytes, including padding and overlapping image slots, are checked against the previous implementation. No Elden-specific shader, memory layout or thermal policy is applied.
 
@@ -13,7 +13,7 @@ The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https:
 Use Linux, JDK 17, Android API 36, Build Tools 35 and 36, NDK 28.2.13676358, CMake 3.22.1, Ninja, zsh, .NET SDK 10 and Python 3.14. Set ANDROID_HOME to the SDK and put its command-line tools on PATH. Install packages listed in the Android workflow. Use a fresh, writable folder for each build.
 
 ```sh
-git clone --branch 0.31 https://github.com/Zbes/pragmata-native.git
+git clone --branch 0.32 https://github.com/Zbes/pragmata-native.git
 cd pragmata-native
 git clone https://github.com/KintsugiVK/pragmata-android-lab.git runtime
 git -C runtime checkout --detach 9cdb99244787d919b218b8ffdb1dc5939e2636f7
@@ -21,6 +21,8 @@ python3 -m pip install fonttools lz4 'capstone>=5,<6' zbic
 python3 tools/apply.py
 python3 tools/check_drivers.py runtime
 python3 tools/check_vrs.py runtime
+python3 tools/check_qshader.py runtime
+python3 tools/check_prg32.py runtime
 gcc -std=c11 -I runtime tools/test_profiles.c -lm -o /tmp/prg-host && /tmp/prg-host
 aarch64-linux-gnu-gcc -std=c11 -static -I runtime tools/test_profiles.c -lm -o /tmp/prg-arm && qemu-aarch64 /tmp/prg-arm
 python3 tools/check_c2.py runtime
@@ -39,12 +41,14 @@ Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-ru
 
 `tools/drive_smoke.py` runs after the signed upgrade and clean-install test on an empty Android 14 Actions emulator. It uses synthetic logs and a local Android document provider. It tests the picker, process restart, replacement with a shorter log, cancellation and recovery. Google account sign-in, cloud sync and real gameplay require device testing.
 
-## 0.31 checks
+## 0.32 checks
 
-For 1080p runs inspect the engine resolution and fitted output, actual per-draw VRS counters, and the sampled `gpu prof:` breakdown. Compare identical camera, driver, thermal state and power profile. GPU queue waits overlap GPU execution. Do not add them to the GPU time. On the stock driver, check for the specific compatibility compile result before evaluating a gameplay trace. The same signing certificate and app ID are required to update 0.30.
+Run `python3 tools/check_qshader.py runtime` and `python3 tools/check_prg32.py runtime` after applying the patch set. The latter exercises the guard from the production frame generator and validates compute shader transformations on x86-64 and AArch64. Verify `[PRG-HD] evaluated: 960x540 -> 1280x720` and a fitted 1920x1080 image. `[PRG-CS]` reports the active driver path and actual folds. A zero count means the shader did not match. No GPU time saving is assumed.
+
+For 1080p runs inspect the engine resolution and fitted output, actual per-draw VRS counters, and the sampled `gpu prof:` breakdown. Compare identical camera, driver, thermal state and power profile. GPU queue waits overlap GPU execution. Do not add them to the GPU time. On the stock driver, check for the specific compatibility compile result before evaluating a gameplay trace. The same signing certificate and app ID are required to update 0.31.
 
 ### Frame generation
 
-The two RGBA8 compute passes use [Ocarina Android's motion and warp shaders](https://github.com/Zbes/ocarina-native/tree/55638a4da221cb02390622698761b2b2432d2d14/dm/android/shaders) under the [included MIT license](overlay/dm/gfx/vk_android/lsfg/LICENSE.ocarina). The integration uses the existing GPL presentation chain, fences and adaptive pacing. GSR2 pairing and capability checks adapt the matching GPL source patch in [PRAGMATA Native 0.1.4](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.4-native) to this fork's 720p canvas and 360p, 558p and 720p inputs. The upstream patch SHA-256 is `45235681346754e7599f41f327d8972971149cf18994b80fb71d72a026212a63`. No upstream APK is needed for that change.
+The two RGBA8 compute passes use [Ocarina Android's motion and warp shaders](https://github.com/Zbes/ocarina-native/tree/55638a4da221cb02390622698761b2b2432d2d14/dm/android/shaders) under the [included MIT license](overlay/dm/gfx/vk_android/lsfg/LICENSE.ocarina). The integration uses the existing GPL presentation chain, fences and adaptive pacing. GSR2 pairing and capability checks adapt the matching GPL source patch in [PRAGMATA Native 0.1.4](https://github.com/huseyinzol07/pragmata-native/releases/tag/v0.1.4-native) to this fork's 720p canvas and 360p, 540p and 720p inputs. The upstream patch SHA-256 is `45235681346754e7599f41f327d8972971149cf18994b80fb71d72a026212a63`. No upstream APK is needed for that change.
 
 After applying the patches, run `bash tools/check_fg.sh` with glslc, SPIR-V Tools, Vulkan headers, Mesa lavapipe, validation layers, AArch64 GCC and QEMU. This checks the actual Lite GPU passes on synthetic pixels and the identity of GSR2 motion snapshots on host and ARM64. These tests do not measure gameplay, handling by a physical driver or compatibility with a proprietary DLL.

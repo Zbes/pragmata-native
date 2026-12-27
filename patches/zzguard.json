@@ -1,0 +1,16 @@
+{
+  "dm/gfx/vk_android/vka_framegen.c": [
+    [
+      "    double guard_min_fps = VKA_ENVF(\"DM_VK_ASTRA_FG_GUARD_FPS\", 21.0);",
+      "    // 0.31 on Adreno 830 held real-only at 15.4 FPS despite no late tickets.\n    // Only motion-paired GSR2 x2 gets a lower floor. Leave pressure/deadline,\n    // source continuity, cut detection, and the 12 FPS emergency guard intact.\n    double guard_min_fps = VKA_ENVF(\"DM_VK_ASTRA_FG_GUARD_FPS\", guard_on && native ? 15.0 : 21.0);"
+    ],
+    [
+      "    double soft_floor = min_fps - 2.0;   // default [19, 21) borderline hysteresis band",
+      "    double soft_floor = min_fps - (min_fps <= 15.0 ? 1.0 : 2.0);"
+    ],
+    [
+      "    double resume_fps = min_fps + 2.0;",
+      "    double resume_fps = min_fps + (min_fps <= 15.0 ? 1.0 : 2.0);"
+    ]
+  ]
+}

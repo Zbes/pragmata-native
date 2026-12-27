@@ -5,9 +5,9 @@
 #include "vka_duet.h"
 
 int main(void) {
-    unsigned inputs[][2]={{640,360},{992,558},{1280,720}};
-    assert(!prg_duet_geometry(992,558,1920,1080));
-    assert(!prg_duet_geometry(1280,558,1280,720));
+    unsigned inputs[][2]={{640,360},{960,540},{1280,720}};
+    assert(!prg_duet_geometry(960,540,1920,1080));
+    assert(!prg_duet_geometry(1280,540,1280,720));
     for(int i=0;i<3;i++){
         duet_map d={0};
         duet_size size={DUET_GSR2,inputs[i][0],inputs[i][1],1280,720};
@@ -33,6 +33,6 @@ int main(void) {
         duet_capture(&d,11,5); duet_capture(&d,11,6); duet_window(&d,44,11);
         assert(!duet_take(&d,44).mv);
     }
-    puts("PASS: GSR2 360/558/720 pair checks, no stale, dropped or ambiguous vectors");
+    puts("PASS: GSR2 360/540/720 pair checks, no stale, dropped or ambiguous vectors");
     return 0;
 }

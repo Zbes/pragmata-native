@@ -79,21 +79,21 @@ static void profile(const char *value, uint32_t w, uint32_t h) {
 
 int main(void) {
     profile("360", 640, 360);
-    profile("558", 992, 558);
+    profile("540", 960, 540);
     profile("720", 1280, 720);
-    const char *bad[] = {NULL, "", "0", "560", "0558", "558 ", "720p", "720.0", "864", "-1", "1080"};
+    const char *bad[] = {NULL, "", "0", "558", "560", "0540", "540 ", "720p", "720.0", "864", "-1", "1080"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
         CHECK(!prg_hd_source_height("1", bad[i], "3", "100", "0", "0"));
-    CHECK(!prg_hd_source_height(NULL, "558", "3", "100", "0", "0"));
-    CHECK(!prg_hd_source_height("0", "558", "3", "100", "0", "0"));
-    CHECK(!prg_hd_source_height("01", "558", "3", "100", "0", "0"));
-    CHECK(!prg_hd_source_height("1", "558", NULL, "100", "0", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "5", "100", "0", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "3", "83", "0", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "3", "92", "0", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "3", "100", "1", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "3", "100", "3", "0"));
-    CHECK(!prg_hd_source_height("1", "558", "3", "100", "0", "5"));
+    CHECK(!prg_hd_source_height(NULL, "540", "3", "100", "0", "0"));
+    CHECK(!prg_hd_source_height("0", "540", "3", "100", "0", "0"));
+    CHECK(!prg_hd_source_height("01", "540", "3", "100", "0", "0"));
+    CHECK(!prg_hd_source_height("1", "540", NULL, "100", "0", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "5", "100", "0", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "3", "83", "0", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "3", "92", "0", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "3", "100", "1", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "3", "100", "3", "0"));
+    CHECK(!prg_hd_source_height("1", "540", "3", "100", "0", "5"));
     pair_t p;
     init_table(p, 640, 360);
     rejected(p, 1280, 720, 0);

@@ -74,5 +74,5 @@ static inline int duet_downsample(duet_size size, int cw, int ch) {
 // Accept only full-frame geometry actually observed with the 0.30 renderer.
 static inline int prg_duet_geometry(int iw,int ih,int ow,int oh) {
     return ow==1280 && oh==720 && ((iw==640 && ih==360) ||
-           (iw==992 && ih==558) || (iw==1280 && ih==720));
+           (iw==960 && ih==540) || (iw==1280 && ih==720));
 }

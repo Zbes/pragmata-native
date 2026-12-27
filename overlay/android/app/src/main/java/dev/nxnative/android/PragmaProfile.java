@@ -25,6 +25,20 @@ final class PragmaProfile {
     static void init(Context c) {
         if (!PragmataSettings.enabled(ID)) return;
         SharedPreferences p = Prefs.of(c);
+        // The old 558p identifier is retired. Preserve every manually tuned field.
+        String output = graphicsKey(OUTPUT_PROFILE);
+        if ("hd558".equals(p.getString(output, null))) {
+            // Only the unmodified Balanced preset adopts the new shadow map size.
+            boolean wasBalanced = fps(c)==30 && !Lsfg.on(c, ID);
+            for (Map.Entry<String,String> e:elite(1).entrySet()) {
+                if (OUTPUT_PROFILE.equals(e.getKey())) continue;
+                String old = DETAIL[0].equals(e.getKey()) ? "768" : e.getValue();
+                if (!old.equals(local(c,e.getKey(),null))) { wasBalanced=false; break; }
+            }
+            SharedPreferences.Editor update=p.edit().putString(output, "hd540");
+            if (wasBalanced) update.putString(graphicsKey(DETAIL[0]),"512");
+            update.commit();
+        }
         if (!p.getBoolean(INITIALIZED, false)) seed(p, false);
     }
 
@@ -41,7 +55,7 @@ final class PragmaProfile {
             for (String key:new String[]{PRESENT,VRS,QCOM_SAFE}) edit.remove(graphicsKey(key));
             edit.putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100);
         }
-        for (Map.Entry<String, String> value : standaloneGraphics().entrySet()) {
+        for (Map.Entry<String, String> value : elite(1).entrySet()) {
             String key = graphicsKey(value.getKey());
             if (reset || !p.contains(key)) edit.putString(key, value.getValue());
         }

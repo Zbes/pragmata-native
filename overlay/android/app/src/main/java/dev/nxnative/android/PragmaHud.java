@@ -20,6 +20,8 @@ final class PragmaHud {
     static final int ICE=0xff80e4ff, GREEN=0xff96f1bc, GOLD=0xffffd591, LILAC=0xffc7baff;
     private static final int WHITE=0xfff6fbff, MUTED=0xffaed1e6;
     private static final String KEY="pragma_hud_strip";
+    // Scale the complete layout, including the measured upload and preview.
+    private static final float SCALE=.75f;
     private static final Typeface BOLD=Typeface.create("sans-serif-medium",Typeface.BOLD);
     private PragmaHud() {}
 
@@ -74,16 +76,15 @@ final class PragmaHud {
             boolean wide=strip(c);
             android.graphics.Rect bounds=c.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds();
             int width=bounds.width(), height=bounds.height();
-            float dp=c.getResources().getDisplayMetrics().density;
-            // In 1080p modes the Vulkan canvas is smaller than the physical display.
-            // Budget bitmap pixels in its coordinate space so both HUD corners fit.
-            if(!preview && PragmaProfile.fullHd(c) && width>1920 && height>1080 && width>height)
-                dp*=Math.max(1920f/width,1080f/height);
-            int budget=(int)(preview ? width*.74f : Math.max(98*dp,width-188*c.getResources().getDisplayMetrics().density));
-            if(!preview && PragmaProfile.fullHd(c) && width>1920 && height>1080 && width>height)
-                budget=Math.round(budget*Math.max(1920f/width,1080f/height));
-            if(preview && availablePx>0) budget=availablePx;
-            Face face=new Face(cells,light,wide,dp,Math.max(1,budget),height);
+            // Only native presentation uses the reduced 1080p canvas. The preview
+            // and Android fallback both draw directly in window coordinates.
+            float canvasScale=1f;
+            if(!preview && width>1920 && height>1080 && width>height
+                    && PragmaProfile.fullHd(c) && Native.overlayState()>=0)
+                canvasScale=Math.max(1920f/width,1080f/height);
+            float dp=c.getResources().getDisplayMetrics().density*SCALE*canvasScale;
+            int budget=preview && availablePx>0 ? availablePx : Math.round(width*.85f*canvasScale);
+            Face face=new Face(cells,light,wide,dp,Math.max(1,budget),Math.round(height*canvasScale));
             // Include the layout, extent and signal even when all digits stay unchanged.
             StringBuilder key=new StringBuilder(wide?"H":"V").append(face.w).append('/').append(face.h).append('/').append(light);
             for (Cell v:cells) key.append(' ').append(v.label).append(' ').append(v.value).append('/').append(v.color);
@@ -137,13 +138,13 @@ final class PragmaHud {
                     if(i>0){p.setColor(0x524f98c9);canvas.drawRect(left,9,left+1,41,p);}
                     float mid=left+v.width/2;
                     if(signal){p.setColor(dot);canvas.drawCircle(mid-18,12,3.4f,p);}
-                    word(canvas,v.label,mid+(signal?4:0),16,11,v.width-(signal?21:8),v.color,Paint.Align.CENTER);
+                    word(canvas,v.label,mid+(signal?4:0),16,12,v.width-(signal?21:8),v.color,Paint.Align.CENTER);
                     word(canvas,v.value,mid,39,v.primary?23:16,v.width-8,v.primary?v.color:WHITE,Paint.Align.CENTER);
                     left+=v.width;
                 } else {
                     float base=line+(v.primary?23:15);
                     if(signal){p.setColor(dot);canvas.drawCircle(13,base-5,3.5f,p);}
-                    word(canvas,v.label,signal?20:10,base-(v.primary?2:0),v.primary?14:11,signal?31:40,v.color,Paint.Align.LEFT);
+                    word(canvas,v.label,signal?20:10,base-(v.primary?2:0),v.primary?14:12,signal?31:40,v.color,Paint.Align.LEFT);
                     word(canvas,v.value,width-9,base,v.primary?24:14,90,v.primary?v.color:WHITE,Paint.Align.RIGHT);
                     line+=v.primary?31:21;
                     if(v.primary && i<count-1){p.setColor(0x524f98c9);canvas.drawRect(9,line,width-9,line+1,p);}
@@ -177,7 +178,7 @@ final class PragmaHud {
                         (d,v)->{strip(c,!strip(c));changed.run();}).show();
         if(strip(c) && dialog.getWindow()!=null) {
             int width=c.getSystemService(WindowManager.class).getCurrentWindowMetrics().getBounds().width();
-            int preferred=Math.round(c.getResources().getDisplayMetrics().density*728);
+            int preferred=Math.round(c.getResources().getDisplayMetrics().density*728*SCALE);
             dialog.getWindow().setLayout(Math.min(preferred,Math.round(width*.94f)),
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
         }

@@ -1,0 +1,50 @@
+{
+  "dm/gfx/vk_android/vka_shader.c": [
+    [
+      "static void hoist_img_size(uint64_t key, uint8_t stage, uint32_t **w, size_t *nb) {",
+      "// The flag is set once after driver discovery, before any shader worker starts.\nstatic int prg_cs_fast;\nstatic int prg_cs_hot(uint64_t key, uint8_t stage) {\n    if (!prg_cs_fast || stage != DMSH_VK_STAGE_CS) return 0;\n    return key == UINT64_C(0x8c48c7ffd257c63d) || key == UINT64_C(0x251426e9d44fd558)\n        || key == UINT64_C(0x52794ff6409fc9a2) || key == UINT64_C(0x9afa34b0c2072bfb);\n}\nstatic void hoist_img_size(uint64_t key, uint8_t stage, uint32_t **w, size_t *nb) {"
+    ],
+    [
+      "    if (!VKA_ENV(\"DM_VK_SPV_HOIST_IMG_SIZE\", 0)) return;",
+      "    if (!VKA_ENV(\"DM_VK_SPV_HOIST_IMG_SIZE\", prg_cs_hot(key, stage))) return;"
+    ],
+    [
+      "    vka_ev_cs_bind = compute_match && (!cb_opt || !strcmp(cb_opt, \"1\"));\n    vka_ev_cs_bank = compute_match && (!bank_opt || !strcmp(bank_opt, \"1\"));",
+      "    // Reuse only the encoder's exact-match fast paths. Do not enable UUID-specific\n    // shader recipes, skip barriers, change dispatch counts or loosen atomics.\n    const char *prg_request = getenv(\"DM_PRG_TURNIP_CS\");\n    prg_cs_fast = a830 && prg_request && !strcmp(prg_request,\"1\") &&\n                  (!override || !*override) && V.push_desc && V.max_push >= 18 &&\n                  !V.db_on && !VKA_ENV(\"DM_VK_ROBUST_BUF\", 0);\n    vka_ev_cs_bind = (compute_match || prg_cs_fast) && (!cb_opt || !strcmp(cb_opt, \"1\"));\n    vka_ev_cs_bank = (compute_match || prg_cs_fast) && (!bank_opt || !strcmp(bank_opt, \"1\"));\n    VLOG(\"[PRG-CS] request=%d active=%d binds=%d banks=%d\", prg_request && !strcmp(prg_request,\"1\"), prg_cs_fast, vka_ev_cs_bind, vka_ev_cs_bank);"
+    ],
+    [
+      "    else if (mode >= 2 && e->stage == DMSH_VK_STAGE_FS) min_sites = 128;",
+      "    else if (mode >= 2 && e->stage == DMSH_VK_STAGE_FS) min_sites = 128;\n    else if (prg_cs_hot(e->key, e->stage)) min_sites = 1;"
+    ],
+    [
+      "    uint32_t *o = vka_spv_sbuf_vec(*w, *nb / 4, min_sites, &on, &ns, err, sizeof err);",
+      "    uint32_t *o = e->stage == DMSH_VK_STAGE_CS\n        ? prg_cs_fold(*w, *nb / 4, &on, &ns, err, sizeof err)\n        : vka_spv_sbuf_vec(*w, *nb / 4, min_sites, &on, &ns, err, sizeof err);\n    if (e->stage == DMSH_VK_STAGE_CS) {\n        static _Atomic unsigned checks;\n        if (atomic_fetch_add(&checks, 1) < 16)\n            VLOG(\"[PRG-CS] shader %016llx constant index folds=%d\", (unsigned long long)e->key, ns);\n    }"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_spvpatch.h": [
+    [
+      "uint32_t *vka_spv_sbuf_vec(const uint32_t *w, size_t nw, int min_sites, size_t *out_nw, int *sites, char *err, size_t errn);",
+      "uint32_t *vka_spv_sbuf_vec(const uint32_t *w, size_t nw, int min_sites, size_t *out_nw, int *sites, char *err, size_t errn);\nuint32_t *prg_cs_fold(const uint32_t *w, size_t nw, size_t *out_nw, int *sites, char *err, size_t errn);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_spvpatch.c": [
+    [
+      "uint32_t *vka_spv_sbuf_vec(const uint32_t *w, size_t nw, int min_sites,",
+      "static uint32_t *sv_fold_impl(const uint32_t *w, size_t nw, int min_sites, int cs,"
+    ],
+    [
+      "        if (nterms - 1 > 12) continue;",
+      "        if (nterms - 1 > 12) continue;\n        // A compute index must have exactly one non-constant term, the very\n        // same SSA base. Thus modulo 2^32, base + k - (base & ~63) equals\n        // (base & 63) + k. With the checked k <= 1 MiB the sum cannot wrap.\n        // Leave dynamic offsets, independent reloads and mixed types alone.\n        if (cs && (nterms != 1 || terms[0] != base_id || sub_ty != sh_ty || and_ty != sh_ty)) continue;"
+    ],
+    [
+      "// ---------- DM_VK_SPV_TG_FENCE_NARROW: Workgroup-only SharedMemoryFence lowering ----------",
+      "uint32_t *vka_spv_sbuf_vec(const uint32_t *w, size_t nw, int min_sites, size_t *out_nw, int *sites, char *err, size_t errn) {\n    return sv_fold_impl(w,nw,min_sites,0,out_nw,sites,err,errn);\n}\nuint32_t *prg_cs_fold(const uint32_t *w, size_t nw, size_t *out_nw, int *sites, char *err, size_t errn) {\n    return sv_fold_impl(w,nw,1,1,out_nw,sites,err,errn);\n}\n\n// ---------- DM_VK_SPV_TG_FENCE_NARROW: Workgroup-only SharedMemoryFence lowering ----------"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "    if (vka_cs_opt_mask() > 0) {",
+      "    const char *prg_cs = getenv(\"DM_PRG_TURNIP_CS\");\n    if (prg_cs && !strcmp(prg_cs, \"1\") && V.driver_id == VK_DRIVER_ID_MESA_TURNIP) {\n        astra_evolution_suffix(g_pc_path, sizeof g_pc_path, \".prg1\");\n        astra_evolution_suffix(g_pw_path, sizeof g_pw_path, \".prg1\");\n    }\n    if (vka_cs_opt_mask() > 0) {"
+    ]
+  ]
+}

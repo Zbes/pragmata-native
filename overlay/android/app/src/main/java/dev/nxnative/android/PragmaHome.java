@@ -373,16 +373,16 @@ final class PragmaHome extends LinearLayout {
         return true;
     }
     private void graphics() {
-        String[] modes=ko?new String[]{"성능","균형","화질","저부하","720p 경량","720p GSR1"}:new String[]{"Performance","Balanced","Quality","Light","720p Lite","720p GSR1"};
-        row(l("8 Elite 프리셋","8 Elite preset"),
-                l("30 FPS 목표 · 720p 경량과 720p GSR1은 최종 확대 필터만 다릅니다. 경량은 바이리니어, GSR1은 SGSR 1로 1080p까지 확대합니다. 다음 실행에 적용됩니다.",
-                  "Targets 30 FPS. Only the final 1080p filter differs between 720p Lite (bilinear) and 720p GSR1 (SGSR 1). Applies on next launch."),
+        String[] modes=ko?new String[]{"성능","원작 540p","화질","저부하","720p 경량","720p GSR1"}:new String[]{"Performance","Original 540p","Quality","Light","720p Lite","720p GSR1"};
+        row(l("프리셋","Preset"),
+                l("기본은 원작 독 모드에 맞춘 540p입니다. GSR2 NEXT와 SGSR 1로 1080p까지 확대합니다. 성능은 같은 540p에서 그래픽 부하를 낮추고, 화질은 720p로 그립니다.",
+                  "Original 540p targets the docked input size with GSR2 NEXT and SGSR 1 up to 1080p. Performance reduces effects at 540p. Quality renders at 720p."),
                 ()->{int i=PragmaProfile.preset(a);return i<0?l("사용자 설정","Custom"):modes[i];},
                 n->{int i=PragmaProfile.preset(a);PragmaProfile.preset(a,Math.floorMod((i<0&&n<0?0:i)+n,modes.length));},false);
         choose(l("3D → 출력 해상도","3D → output"),
-                l("게임의 3D 입력과 확대 목표입니다. 558p는 992 × 558입니다. 1080p는 게임의 720p 화면을 한 번 더 확대합니다. 지원하지 않는 게임 빌드는 기본 3D 크기를 유지합니다.",
-                  "Scene input and display target. 558p is 992 × 558. 1080p scales the 720p game frame to fit. Unrecognized builds keep the original input."),
-                new String[]{"360p → 720p","432p → 864p","360p → 1080p","558p → 1080p","720p → 1080p"},
+                l("게임의 3D 입력과 확대 목표입니다. 540p는 960 × 540입니다. 1080p는 게임의 720p 화면을 한 번 더 확대합니다. 지원하지 않는 게임 빌드는 기본 3D 크기를 유지합니다.",
+                  "Scene input and display target. 540p is 960 × 540. 1080p scales the 720p game frame to fit. Unrecognized builds keep the original input."),
+                new String[]{"360p → 720p","432p → 864p","360p → 1080p","540p → 1080p","720p → 1080p"},
                 ()->PragmaProfile.size(a),n->PragmaProfile.size(a,n));
         int[] rates={20,30,40,45,60};
         row(l("프레임 레이트","Frame rate"),l("게임 프레임의 상한입니다. 30 FPS를 유지하려면 한 프레임을 약 33.3ms 안에 처리해야 합니다.","Caps real frames. A steady 30 FPS needs a frame every 33.3 ms."),
@@ -505,7 +505,7 @@ final class PragmaHome extends LinearLayout {
                 ()->Prefs.keepScreenPreparing(a),b->Prefs.keepScreenPreparing(a,b));
         link(l("실행 설정 초기화","Reset launch settings"),l("그래픽, FPS, HUD와 게임 언어를 처음 값으로 되돌립니다. 저장 파일은 유지합니다.","Restore the initial graphics, FPS, HUD and game language. Your saves are kept."),()->new PadFocus.Builder(a)
                 .setTitle(l("실행 설정을 초기화할까요?","Reset launch settings?"))
-                .setMessage(l("360p → 720p, 30 FPS, GSR2 NEXT, 최적화, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore 360p → 720p, 30 FPS, GSR2 NEXT, Optimized and Korean. Turn off frame generation and enable the HUD."))
+                .setMessage(l("원작 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore Original 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1 and Korean. Turn off frame generation and enable the HUD."))
                 .setPositiveButton(android.R.string.ok,(d,w)->{PragmaProfile.reset(a);show(0);})
                 .setNegativeButton(android.R.string.cancel,null).show());
         link(l("업데이트 확인","Check for updates"),l("브라우저에서 최신 정식 버전을 확인합니다. 게임 준비가 끝난 뒤에 설치하세요.","View the latest release in your browser. Finish game preparation before updating."),()->{

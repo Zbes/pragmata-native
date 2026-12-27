@@ -1,0 +1,75 @@
+// Included by vka_shader.c after runs_one_lane. Only the system driver's
+// opt-in safe path. The failing compile is synchronous, before any dispatch.
+#ifndef PRG_QSHADER_H
+#define PRG_QSHADER_H
+
+static int prg_q_target(const vka_shader *s) {
+    return V.prg_qcom_safe && s->key == UINT64_C(0xe0130b0c599353e7) &&
+           s->e && s->e->key == s->key && s->e->stage == DMSH_VK_STAGE_CS &&
+           s->e->shared == 1136;
+}
+
+// The alternate module produced by the translator exchanges shuffle values
+// through LDS. Keep all resource bindings and the 64-lane subgroup contract.
+static int prg_q_variant(const vka_shader *s) {
+    const int has = s->lib && vka_shlib_module(s->lib, s->e, DMSH_VK_MOD_SHUFFLE_LDS);
+    const int lds = has && s->lib->h && !s->lib->differs && s->lib->h->subgroup_size == 64 &&
+                    V.subgroup_min == 64 && V.subgroup_max == 64 &&
+                    (V.subgroup_stages & VK_SHADER_STAGE_COMPUTE_BIT) &&
+                    (V.subgroup_ops & VK_SUBGROUP_FEATURE_BASIC_BIT) &&
+                    V.props.limits.maxComputeSharedMemorySize >= DMSH_VK_SHARED_MAX &&
+                    (s->e->flags & DMSH_VK_F_SUBGROUP) && !runs_one_lane(s->key, s->e->stage);
+    static _Atomic unsigned reports;
+    if (atomic_fetch_add_explicit(&reports, 1, memory_order_relaxed) < 4)
+        VLOG("PRG QCOM SAFE select key=%016llx variant=%s hasLDS=%d count=%u flags=%#x local=%ux%ux%u shared=%u/%u",
+             (unsigned long long)s->key, lds ? "LDS" : "base", has,
+             (unsigned)s->e->mod_count, (unsigned)s->e->flags,
+             (unsigned)s->e->local[0], (unsigned)s->e->local[1], (unsigned)s->e->local[2],
+             (unsigned)s->e->shared, V.props.limits.maxComputeSharedMemorySize);
+    return lds ? DMSH_VK_MOD_SHUFFLE_LDS : DMSH_VK_MOD_BASE;
+}
+
+// The base module is also made when an LDS variant exists. Only change the
+// temporary heap copy, never the installed library or a second shader key.
+static void prg_q_base(uint32_t **words, size_t *bytes) {
+    uint32_t *w = *words;
+    size_t n = *bytes / 4;
+    if (!w || (*bytes & 3) || n < 5 || w[0] != 0x07230203u || !w[3] || w[3] > (1u << 22)) return;
+    unsigned psb = 0, ptrs = 0, shuffles = 0, loops = 0, branches = 0;
+    // Check every word count before modifying the first instruction.
+    for (size_t i = 5; i < n;) {
+        unsigned len = w[i] >> 16, op = w[i] & 65535u;
+        if (!len || len > n - i) return;
+        if (op == 14 && len == 3 && w[i + 1] == 5348) psb = 1; // PhysicalStorageBuffer64
+        if (op == 120 && len == 4) ++ptrs; // OpConvertUToPtr
+        if (op == 345) ++shuffles;          // OpGroupNonUniformShuffle
+        i += len;
+    }
+    // Only unset control masks on simple merges. Keep explicit choices and
+    // optional loop operands intact. No edits to branches, memory or barriers.
+    for (size_t i = 5; i < n; i += w[i] >> 16) {
+        if (w[i] == ((4u << 16) | 246u) && !w[i + 3]) { w[i + 3] = 2; ++loops; }    // DontUnroll
+        if (w[i] == ((3u << 16) | 247u) && !w[i + 2]) { w[i + 2] = 2; ++branches; } // DontFlatten
+    }
+    // The replay's existing 1.5 rewrite only accepts Int64 bitcasts of
+    // pairs of 32-bit words consumed as pointers. Real 64-bit math stays.
+    int folded = 0, i64 = vka_spv_declares_int64(w, n);
+    if (psb && ptrs && i64 && V.int64 && V.props.apiVersion >= VK_API_VERSION_1_2 &&
+        w[1] <= 0x10500u) {
+        size_t out = 0;
+        int changed = 0;
+        char err[160] = "";
+        uint32_t *p = vka_spv_no_int64(w, n, &out, &changed, err, sizeof err);
+        if (p && changed && out >= 5 && !vka_spv_declares_int64(p, out)) {
+            free(w);
+            *words = p;
+            *bytes = out * 4;
+            folded = 1;
+        } else free(p);
+    }
+    static _Atomic unsigned reports;
+    if (atomic_fetch_add_explicit(&reports, 1, memory_order_relaxed) < 4)
+        VLOG("PRG QCOM SAFE base words=%zu->%zu shuffles=%u int64=%d pointers=%u folded=%d DontUnroll=%u DontFlatten=%u",
+             n, *bytes / 4, shuffles, i64, ptrs, folded, loops, branches);
+}
+#endif

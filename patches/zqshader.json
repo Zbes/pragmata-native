@@ -1,0 +1,16 @@
+{
+  "dm/gfx/vk_android/vka_shader.c": [
+    [
+      "static int cs_variant(const vka_shader *s) {",
+      "#include \"prg_qshader.h\"\nstatic int cs_variant(const vka_shader *s) {\n    if (prg_q_target(s)) return prg_q_variant(s);"
+    ],
+    [
+      "    VkShaderModule m = cs_variant(s) == DMSH_VK_MOD_SHUFFLE_LDS ? vka_shader_module(s, DMSH_VK_MOD_SHUFFLE_LDS) : VK_NULL_HANDLE;",
+      "    const int variant = cs_variant(s);\n    VkShaderModule m = variant == DMSH_VK_MOD_SHUFFLE_LDS ? vka_shader_module(s, DMSH_VK_MOD_SHUFFLE_LDS) : VK_NULL_HANDLE;\n    if (!m && variant == DMSH_VK_MOD_SHUFFLE_LDS && prg_q_target(s))\n        VLOG(\"PRG QCOM SAFE LDS module unavailable, using base\");"
+    ],
+    [
+      "    return w;\n}\n\n// Check the secondary variant before publishing any layout.",
+      "    if (w && prg_q_target(s) && m->variant == DMSH_VK_MOD_BASE) prg_q_base(&w, nb);\n    return w;\n}\n\n// Check the secondary variant before publishing any layout."
+    ]
+  ]
+}
