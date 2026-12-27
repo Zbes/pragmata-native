@@ -9,6 +9,45 @@ static int prg_q_target(const vka_shader *s) {
            s->e->shared == 1136;
 }
 
+
+#if defined(__ANDROID__)
+#include <dlfcn.h>
+#include <pthread.h>
+
+typedef int (*prg_rewrite_fn)(const uint32_t *, size_t, int, int, uint32_t **, size_t *, char *, size_t);
+static prg_rewrite_fn prg_rewrite;
+static pthread_once_t prg_load_once = PTHREAD_ONCE_INIT;
+static void prg_q_load(void) {
+    // Keep the C ABI loaded for any later shader rebuild on another worker.
+    void *handle = dlopen("libprg_spv.so", RTLD_NOW | RTLD_LOCAL);
+    if (handle) prg_rewrite = (prg_rewrite_fn)dlsym(handle, "prg_spv_rewrite");
+    if (!prg_rewrite) VRED("PRG QCOM SAFE optimizer unavailable: %s", dlerror());
+}
+static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) {
+    if (!prg_q_target(s) || !s->lib || !s->lib->h || s->lib->differs ||
+        s->e->local[0] != 256 || s->e->local[1] != 1 || s->e->local[2] != 1 ||
+        V.props.apiVersion < VK_API_VERSION_1_3 || !*w || (*bytes & 3)) return 0;
+    pthread_once(&prg_load_once,prg_q_load);
+    if (!prg_rewrite) return 0;
+    int lower = V.subgroup_min == 64 && V.subgroup_max == 64 && s->lib->h->subgroup_size == 64 &&
+                (V.subgroup_stages & VK_SHADER_STAGE_COMPUTE_BIT) && (V.subgroup_ops & VK_SUBGROUP_FEATURE_BASIC_BIT) &&
+                (V.subgroup_ops & VK_SUBGROUP_FEATURE_ARITHMETIC_BIT) && !(V.subgroup_ops & VK_SUBGROUP_FEATURE_CLUSTERED_BIT);
+    const char *mode = getenv("DM_PRG_QCOM_ALT");
+    const int alt = mode && !strcmp(mode, "1");
+    uint32_t *out = NULL;
+    size_t n = *bytes / 4, count = 0;
+    char msg[256] = "";
+    int r = prg_rewrite(*w, n, lower, alt, &out, &count, msg, sizeof msg);
+    VLOG("PRG QCOM SAFE rewrite key=%016llx mode=%s status=%d words=%zu->%zu %s",
+         (unsigned long long)s->key, alt ? "scalar" : "ssa", r, n, count, msg);
+    if (r != 1 || !out || count < 5) { free(out); return 0; }
+    free(*w); *w = out; *bytes = count * 4;
+    return 1;
+}
+#else
+static int prg_q_rebuild(const vka_shader *s, uint32_t **w, size_t *bytes) { return 0; }
+#endif
+
 // The alternate module produced by the translator exchanges shuffle values
 // through LDS. Keep all resource bindings and the 64-lane subgroup contract.
 static int prg_q_variant(const vka_shader *s) {

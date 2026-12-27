@@ -1,10 +1,10 @@
-# Building PRAGMATA Android 0.32
+# Building PRAGMATA Android 0.33
 
 This is an Android host, launcher and on-device preparation toolchain. No game files or device secrets are required to build it.
 
 ## Sources
 
-This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.32 release](https://github.com/Zbes/pragmata-native/releases/tag/0.32) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
+This repository holds all fork-specific Android files under `overlay/`, exact replacements for existing files under `patches/` and the build and test tools. The unmodified base tree is [PRAGMATA Android Lab 9cdb99244787](https://github.com/KintsugiVK/pragmata-android-lab/tree/9cdb99244787d919b218b8ffdb1dc5939e2636f7), a Banana Native v0.3.53-preview and AnkaNative derivative. The [0.33 release](https://github.com/Zbes/pragmata-native/releases/tag/0.33) also includes a combined source archive with the base and changes. See the upstream [reproducibility guide](https://github.com/KintsugiVK/pragmata-android-lab/blob/9cdb99244787d919b218b8ffdb1dc5939e2636f7/docs/REPRODUCIBILITY.md), [notices](NOTICE.md), [MIT license](LICENSE) and [GNU GPL](COPYING).
 
 The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https://github.com/0xm3trix/elden-native/commit/4b27fa280a5610ec08bc937db817cd44bc2e2103) to this host. Descriptor bytes, including padding and overlapping image slots, are checked against the previous implementation. No Elden-specific shader, memory layout or thermal policy is applied.
 
@@ -13,7 +13,7 @@ The Vulkan C2 binding path adapts the approach in [Elden Native 4b27fa28](https:
 Use Linux, JDK 17, Android API 36, Build Tools 35 and 36, NDK 28.2.13676358, CMake 3.22.1, Ninja, zsh, .NET SDK 10 and Python 3.14. Set ANDROID_HOME to the SDK and put its command-line tools on PATH. Install packages listed in the Android workflow. Use a fresh, writable folder for each build.
 
 ```sh
-git clone --branch 0.32 https://github.com/Zbes/pragmata-native.git
+git clone --branch 0.33 https://github.com/Zbes/pragmata-native.git
 cd pragmata-native
 git clone https://github.com/KintsugiVK/pragmata-android-lab.git runtime
 git -C runtime checkout --detach 9cdb99244787d919b218b8ffdb1dc5939e2636f7
@@ -23,6 +23,11 @@ python3 tools/check_drivers.py runtime
 python3 tools/check_vrs.py runtime
 python3 tools/check_qshader.py runtime
 python3 tools/check_prg32.py runtime
+python3 tools/check_qstage.py runtime
+python3 tools/check_prewarm.py runtime
+python3 tools/check_save.py runtime
+bash tools/qopt/test.sh
+bash tools/qopt/sources.sh
 gcc -std=c11 -I runtime tools/test_profiles.c -lm -o /tmp/prg-host && /tmp/prg-host
 aarch64-linux-gnu-gcc -std=c11 -static -I runtime tools/test_profiles.c -lm -o /tmp/prg-arm && qemu-aarch64 /tmp/prg-arm
 python3 tools/check_c2.py runtime
@@ -41,11 +46,16 @@ Target hardware is the Lenovo Y700 4th generation in balanced mode. The first-ru
 
 `tools/drive_smoke.py` runs after the signed upgrade and clean-install test on an empty Android 14 Actions emulator. It uses synthetic logs and a local Android document provider. It tests the picker, process restart, replacement with a shorter log, cancellation and recovery. Google account sign-in, cloud sync and real gameplay require device testing.
 
-## 0.32 checks
+## 0.33 checks
+
+The Android build compiles an isolated ARM64 helper from the Khronos SPIRV-Tools and SPIRV-Headers sources at the Vulkan SDK 1.4.363.0 commits in `tools/qopt/sources.sh`. The combined source includes both dependencies in `runtime/prg-deps`. The APK includes their licenses. Use a Linux x86-64 host with g++ and spirv-tools (including the static optimizer library) for the synthetic shader tests.
+
+Only the targeted stock driver module passes through this helper. Inspect `PRG QCOM SAFE rewrite` for the mode, input/output word counts and transformations. A successful Vulkan pipeline logs `compute end` with result 0. A validated shader is not a guarantee of driver compatibility. Report the mode and log if the device still exits. Turnip uses a separate path. Compare the last pipeline save and next launch's prewarm counts with the same driver and settings. A processed checkpoint only means that the save worker handled the request. Check actual writes and any I/O errors too.
+
 
 Run `python3 tools/check_qshader.py runtime` and `python3 tools/check_prg32.py runtime` after applying the patch set. The latter exercises the guard from the production frame generator and validates compute shader transformations on x86-64 and AArch64. Verify `[PRG-HD] evaluated: 960x540 -> 1280x720` and a fitted 1920x1080 image. `[PRG-CS]` reports the active driver path and actual folds. A zero count means the shader did not match. No GPU time saving is assumed.
 
-For 1080p runs inspect the engine resolution and fitted output, actual per-draw VRS counters, and the sampled `gpu prof:` breakdown. Compare identical camera, driver, thermal state and power profile. GPU queue waits overlap GPU execution. Do not add them to the GPU time. On the stock driver, check for the specific compatibility compile result before evaluating a gameplay trace. The same signing certificate and app ID are required to update 0.31.
+For 1080p runs inspect the engine resolution and fitted output, actual per-draw VRS counters, and the sampled `gpu prof:` breakdown. Compare identical camera, driver, thermal state and power profile. GPU queue waits overlap GPU execution. Do not add them to the GPU time. On the stock driver, check for the specific compatibility compile result before evaluating a gameplay trace. The same signing certificate and app ID are required to update 0.32.
 
 ### Frame generation
 

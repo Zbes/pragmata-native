@@ -1,0 +1,35 @@
+; A valid Vulkan 1.3 compute module with no SubgroupLocalInvocationId input.
+OpCapability Shader
+OpCapability GroupNonUniform
+OpCapability GroupNonUniformArithmetic
+OpCapability GroupNonUniformClustered
+OpMemoryModel Logical GLSL450
+OpEntryPoint GLCompute %main "main" %local %out
+OpExecutionMode %main LocalSize 256 1 1
+OpDecorate %local BuiltIn LocalInvocationIndex
+OpDecorate %values ArrayStride 4
+OpMemberDecorate %block 0 Offset 0
+OpDecorate %block Block
+OpDecorate %out DescriptorSet 0
+OpDecorate %out Binding 0
+%void = OpTypeVoid
+%fn = OpTypeFunction %void
+%u = OpTypeInt 32 0
+%pinput = OpTypePointer Input %u
+%local = OpVariable %pinput Input
+%values = OpTypeRuntimeArray %u
+%block = OpTypeStruct %values
+%pblock = OpTypePointer StorageBuffer %block
+%pout = OpTypePointer StorageBuffer %u
+%out = OpVariable %pblock StorageBuffer
+%zero = OpConstant %u 0
+%scope = OpConstant %u 3
+%cluster = OpConstant %u 32
+%main = OpFunction %void None %fn
+%entry = OpLabel
+%idx = OpLoad %u %local
+%sum = OpGroupNonUniformIAdd %u %scope ClusteredReduce %idx %cluster
+%target = OpAccessChain %pout %out %zero %idx
+OpStore %target %sum
+OpReturn
+OpFunctionEnd

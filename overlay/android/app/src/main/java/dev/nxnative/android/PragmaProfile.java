@@ -50,6 +50,7 @@ final class PragmaProfile {
     private static void seed(SharedPreferences p, boolean reset) {
         SharedPreferences.Editor edit = p.edit();
         if (reset) {
+            edit.remove("prg_qcom_alt").remove(gameKey("vk_pso_async"));
             edit.remove("prg_turnip_fast").remove("prg_frame_trace").putBoolean(gameKey("prg_lite"),true).putBoolean(gameKey("prg_gsr_fg"),false);
             for (String key:DETAIL) edit.remove(graphicsKey(key));
             for (String key:new String[]{PRESENT,VRS,QCOM_SAFE}) edit.remove(graphicsKey(key));
@@ -79,6 +80,11 @@ final class PragmaProfile {
     }
     static boolean safe(Context c) { return !"0".equals(local(c,QCOM_SAFE,"1")); }
     static void safe(Context c, boolean on) { PragmataSettings.set(c,ID,QCOM_SAFE,on?"1":"0"); }
+    static boolean alternate(Context c) { return Prefs.of(c).getBoolean("prg_qcom_alt",false); }
+    static int compilerMode(Context c) { return !safe(c) ? 2 : alternate(c) ? 1 : 0; }
+    static void compilerMode(Context c, int mode) {
+        Prefs.of(c).edit().putBoolean("prg_qcom_alt",mode==1).putString(graphicsKey(QCOM_SAFE),mode==2?"0":"1").commit();
+    }
     static boolean fast(Context c) { return Prefs.of(c).getBoolean("prg_turnip_fast",true); }
     static void fast(Context c,boolean v) { Prefs.of(c).edit().putBoolean("prg_turnip_fast",v).commit(); }
     static boolean trace(Context c) { return Prefs.of(c).getBoolean("prg_frame_trace",true); }

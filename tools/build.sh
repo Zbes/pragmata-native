@@ -60,19 +60,21 @@ elif ! python3 dm/gfx/tools/xlate_tree.py --check-lib "$stage/lib/libdmsh_xlate.
 fi
 python3 dm/gfx/tools/xlate_tree.py --check-lib "$stage/lib/libdmsh_xlate.so"
 
-cd android/app
+cd "$root"
+bash tools/qopt/build.sh "$work/qopt"
+cd "$root/runtime/android/app"
 bash gradlew --no-daemon --max-workers=3 --console=plain \
     -PnxGames=0400C76024710000 -PnxPlay=false -PnxLive=false \
     -PnxCommon=true -PnxLsfg=true -PnxFsr4Npu=false -PnxPackEngine=native \
     -PnxPackStage="$stage" -PnxPython="$(command -v python3)" \
     -PnxAppId=dev.pragmata.zbes -PnxLabel='PRAGMATA Android' \
-    -PnxVersion=0.32 -PnxVersionCode=32 assembleRelease
+    -PnxVersion=0.33 -PnxVersionCode=33 assembleRelease
 shopt -s nullglob
 files=(build/outputs/apk/release/*-unsigned.apk)
 [[ ${#files[@]} == 1 ]] || { echo 'Expected one unsigned release APK' >&2; exit 1; }
 bt="$ANDROID_HOME/build-tools/36.0.0"
 "$bt/aapt" dump badging "${files[0]}" > "$work/badging"
-grep -F "package: name='dev.pragmata.zbes' versionCode='32' versionName='0.32'" "$work/badging"
+grep -F "package: name='dev.pragmata.zbes' versionCode='33' versionName='0.33'" "$work/badging"
 grep -F "application-label:'PRAGMATA Android'" "$work/badging"
 if grep -q 'application-debuggable' "$work/badging"; then echo 'Release must not be debuggable' >&2; exit 1; fi
 python3 - "${files[0]}" <<'PY'
@@ -84,7 +86,7 @@ with ZipFile(sys.argv[1]) as z:
     z.fp.seek(z.start_dir - 16)
     if z.fp.read(16) == b'APK Sig Block 42':
         raise SystemExit('Unexpected APK signing block')
-    for name in ('nxhost', 'nxlaunch', 'nxprofile_0400C76024710000', 'nxpack', 'dmsh_xlate'):
+    for name in ('nxhost', 'nxlaunch', 'nxprofile_0400C76024710000', 'nxpack', 'dmsh_xlate', 'prg_spv'):
         z.getinfo(f'lib/arm64-v8a/lib{name}.so')
     for name in ('python.zip','tools.zip','version.txt'):
         z.getinfo('assets/pack/'+name)

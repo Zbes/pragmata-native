@@ -1,21 +1,27 @@
-# PRAGMATA Android · 0.32
+# PRAGMATA Android · 0.33
 
-[안드로이드 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.32/pragmata-android-0.32.apk) · [릴리즈 노트](https://github.com/Zbes/pragmata-native/releases/tag/0.32) · [빌드와 검증](BUILDING.md) · [English](#english)
+[안드로이드 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.33/pragmata-android-0.33.apk) · [릴리즈 노트](https://github.com/Zbes/pragmata-native/releases/tag/0.33) · [빌드와 검증](BUILDING.md) · [English](#english)
 
 개인 소유의 게임 파일을 안드로이드 기기에서 준비하고 실행하는 비공식 앱입니다. APK에는 게임 파일, 키, 펌웨어, 외부 NPU 모델과 Lossless.dll이 들어 있지 않습니다. 게임의 한국어 지원 여부는 보유한 버전에 따라 달라집니다.
 
-## 0.32 변경 사항
+## 0.33 변경 사항
+
+- **시스템 퀄컴 드라이버**에서 0.32가 세 번 연속 종료된 계산 셰이더 한 개를 대상으로 변환합니다. **세부 조정 → 퀄컴 호환 모드**에서 먼저 **기본 변환**, 여전히 종료되면 **대체 변환**을 선택하고 다시 시작하세요. 둘 다 실패하면 기존 Turnip으로 돌아가세요. Y700에서 해결됐는지는 실기 확인이 필요합니다.
+- **셰이더 캐시**는 자동으로 저장합니다. 같은 드라이버와 설정에서는 기존 결과를 재사용하고 새로 발견한 파이프라인을 기록합니다. 백그라운드로 이동하거나 게임을 정상 종료할 때도 저장을 요청합니다. 강제 종료와 저장 장치 오류가 있으면 마지막 변경분이 유실될 수 있습니다.
+- Turnip 가속을 처음 켜면 같은 드라이버에서 이전에 사용한 파이프라인 목록을 읽어 미리 준비합니다. 컴파일된 캐시는 설정별로 구분합니다. 드라이버와 VRS 등 설정에 따라 다시 컴파일할 수 있습니다.
+- **세부 조정 → 셰이더 준비 대기**를 켜면 준비되지 않은 그리기 작업을 건너뛰지 않고 기다립니다. 처음 보는 장면에서 일시적으로 끊길 수 있습니다. 검게 표시되는 물체가 보이면 이 옵션을 사용해 보세요. 두 설정 모두 캐시는 저장합니다.
+
+## 이전 버전에서 달라진 설정
 
 - 새 설치와 실행 설정 초기화의 기본은 **원작 540p**입니다. 3D 장면을 960 × 540으로 그리고 GSR2 NEXT로 1280 × 720까지 복원한 뒤 SGSR 1로 1920 × 1080에 맞춥니다. 독 모드의 입력과 출력 크기를 참고했습니다. 원작의 DLSS는 사용하지 않습니다. [원작 해상도 분석 요약](https://nintendoeverything.com/pragmata-frame-rate-resolution/)
 - 빌드 워터마크와 관련 메뉴를 없앴습니다. 버전과 진단 정보는 로그에 남습니다. 가로·세로 HUD의 폭과 높이를 약 25% 줄였습니다. **그래픽 → HUD 배치**에서 전환하세요.
 - 기존 558p 선택은 540p로 옮깁니다. 이전 균형 프리셋을 그대로 썼다면 그림자 해상도도 768에서 512로 바뀝니다. 다른 해상도와 직접 바꾼 세부 설정은 유지합니다.
-- **퀄컴 호환 모드**에서 특정 계산 셰이더가 충돌하면 사용할 대체 모듈과 컴파일 경로를 추가했습니다. `PRG QCOM SAFE` 로그로 실제 선택과 컴파일 결과를 확인하세요. 해결 여부는 실기 확인이 필요합니다. 계속 종료되면 기존 Turnip을 선택하세요.
 - **Turnip 가속**에서 Adreno 830의 동일 계산 파이프라인과 내용이 같은 읽기 전용 버퍼를 재사용하고, 일부 셰이더의 반복 계산을 줄입니다. 로그의 `[PRG-CS]`에서 적용 여부를 확인하세요. 기존 12개 명령 슬롯과 여유 메모리가 충분할 때의 추가 디스크립터 세트는 유지합니다. 메모리를 최대 약 200 MiB 더 쓸 수 있습니다. 이상이 있으면 세부 조정에서 끄고 다시 실행하세요.
 - 720p에서 선택적 VRS가 전체 화면 후처리를 거칠게 만드는 경우를 줄였습니다. **GPU 구간 기록**은 1080p 모드에서 240프레임마다 한 프레임을 측정합니다.
 
 ## 업데이트하기
 
-**진행 중인 게임 준비를 마친 뒤** 기존 앱을 지우지 않고 0.32 APK를 설치하세요. 패키지와 저장 경로를 유지합니다. 기존 게임 파일은 이동하지 마세요.
+**진행 중인 게임 준비를 마친 뒤** 기존 앱을 지우지 않고 0.33 APK를 설치하세요. 패키지와 저장 경로를 유지합니다. 기존 게임 파일은 이동하지 마세요.
 
 - **그래픽**에서 프리셋, 해상도, 프레임 상한, 업스케일링, 성능 HUD, GPU 드라이버를 선택합니다.
 - **세부 조정**에서 그림자, 주변광 차폐, 원거리 디테일, VRS와 퀄컴 호환 모드를 선택합니다.
@@ -60,7 +66,7 @@
 - 게임 빌드와 크기 정보가 일치해야 적용됩니다. 16:10 고해상도 태블릿은 1920 × 1200 표면 안에 1920 × 1080 영상을 맞춥니다. 세로 모드나 작은 창에서는 창 크기에 맞춥니다.
 - 해상도, 3D 복원, 최종 필터, FPS와 세부 조정을 각각 바꿀 수 있습니다. **사용자 설정**은 여섯 조합과 다른 상태입니다. **세부 조정 → 엔진 기본값**은 그림자·음영·거리 값을 한 번에 다시 정합니다. VRS는 지원하는 드라이버와 해당 장면에서만 작동합니다.
 - **퀄컴 호환 모드**는 기본으로 켜져 있습니다. 시스템 퀄컴 드라이버에서 초기 컴파일 충돌을 줄이기 위해 백그라운드 파이프라인 생성, 미리 컴파일, 그래픽 파이프라인 라이브러리, 일부 버퍼 최적화를 제한합니다. 처음 보는 장면에서 끊길 수 있습니다. 시스템 드라이버를 선택한 동안 호환 모드는 VRS보다 우선합니다. 설치한 Turnip을 선택하면 해당 제한을 해제합니다.
-- **30 FPS는 목표입니다.** 0.32의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
+- **30 FPS는 목표입니다.** 0.33의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
 - 로그의 `[PRG-HD] source request`는 요청, `[PRG-HD] evaluated`는 실제 3D 입력과 게임 화면 크기, `[PRG-HD] present`는 최종 표시 영역입니다. `[PRG-RE]`, `DLSS stand-in`과 함께 확인하세요.
 
 ## 프레임 생성과 720p 화질
@@ -84,6 +90,8 @@
 
 ## English
 
+On stock Qualcomm, try Standard first and Alternate if startup fails. Both rewrite just the affected compute module in memory. The launcher's Wait for shaders option prevents asynchronous pipeline misses from skipping work, at the cost of first-use stalls. Cache checkpoints are automatic. Turnip acceleration can reuse same-driver prewarm keys with a separate compiled cache. Real device performance and driver compatibility are unverified.
+
 An unofficial, Korean-first Android launcher and ARM64 Vulkan host for your own game files. Requires Android 13 or newer. This package (`dev.pragmata.zbes`) installs alongside the original. Use **조작·언어 → 런처 언어** to switch to English. Choose your file, prepare it locally, then launch. Quick launch is optional. Save before choosing Launcher or Quit from the side menu.
 
 The default is Original 540p with a 960 × 540 scene, 1280 × 720 GSR2 NEXT reconstruction, 1920 × 1080 SGSR 1 display target and a 30 FPS game cap. Frame generation starts disabled. Hardware performance and full playthrough stability are unverified. No game data is included. See [BUILDING.md](BUILDING.md) for corresponding sources and reproduction steps.
@@ -93,6 +101,6 @@ The default is Original 540p with a 960 × 540 scene, 1280 × 720 GSR2 NEXT reco
 
 The optional **Preset** offers Performance (540p), Original 540p (GSR2 NEXT), Quality (720p), Light (360p), 720p Lite and 720p GSR1 with a 1080p display target. The last two presets keep 720p 1:1 with a 384 shadow map and differ only in the final filter (bilinear vs SGSR 1). All cap original frames at 30. Fine-tune reconstruction, display filter, shadows, AO, LOD and VRS independently. Experimental stock Qualcomm compatibility limits speculative pipeline creation and may increase first-use stalls. Compare with an installed Turnip driver. The 30 FPS target and driver behavior require device validation.
 
-Finish preparation before installing 0.32 over 0.31. The former 558p option migrates to 540p. The watermark was removed and both HUD layouts were reduced by 25%. Use Graphics → HUD layout for horizontal and vertical views. Turnip acceleration and GPU profiling can be disabled in Detail. The stock Qualcomm compiler workaround and performance changes need validation on the device. The launcher caches promotional backgrounds from Xbox Wire on demand and falls back to local art offline. The shader ETA covers translation only.
+Finish preparation before installing 0.33 over 0.32. The former 558p option migrates to 540p. The watermark was removed and both HUD layouts were reduced by 25%. Use Graphics → HUD layout for horizontal and vertical views. Turnip acceleration and GPU profiling can be disabled in Detail. The stock Qualcomm compiler workaround and performance changes need validation on the device. The launcher caches promotional backgrounds from Xbox Wire on demand and falls back to local art offline. The shader ETA covers translation only.
 
 Use **Data → Send log to Google Drive**. In Android’s file picker, choose a private Drive folder and save `PRAGMATA_latest.txt`. Subsequent manual sends overwrite that document when a persistent grant is available. Logs may include device details and paths. Check cloud sync in Drive. Use **Export log** for a separate copy.

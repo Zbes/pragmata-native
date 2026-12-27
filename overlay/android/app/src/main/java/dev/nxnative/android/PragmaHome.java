@@ -426,6 +426,15 @@ final class PragmaHome extends LinearLayout {
                 i->PragmaProfile.detail(a,field,values[i]));
     }
     private void detail() {
+        choose(l("퀄컴 호환 모드","Qualcomm compatibility"),
+                l("기본 드라이버로 시작할 때 종료되면 대체 변환을 시도하세요. Turnip에는 영향을 주지 않습니다.",
+                  "If the stock driver exits during startup, try the alternate shader pass. Turnip is unaffected."),
+                ko?new String[]{"기본 변환","대체 변환","사용 안 함"}:new String[]{"Standard","Alternate","Disabled"},
+                ()->PragmaProfile.compilerMode(a),i->PragmaProfile.compilerMode(a,i));
+        toggle(l("셰이더 준비 대기","Wait for shaders"),
+                l("새 셰이더를 기다려 검은 물체나 누락을 줄입니다. 처음 보는 장면은 잠시 멈출 수 있습니다. 어느 쪽이든 캐시는 저장됩니다.",
+                  "Wait for missing pipelines to prevent skipped draws. New scenes may pause. Both modes save the cache."),
+                ()->!Prefs.psoAsync(a,PragmaProfile.ID),v->Prefs.psoAsync(a,PragmaProfile.ID,!v));
         String[] base=ko?new String[]{"원본","최적화","성능"}:new String[]{"Original","Optimized","Performance"};
         row(l("엔진 기본값","Engine profile"),
                 l("이 항목을 바꾸면 아래의 그림자, 음영과 거리 설정을 다시 맞춥니다. 3D 해상도와 필터는 유지합니다.",
@@ -450,8 +459,6 @@ final class PragmaHome extends LinearLayout {
                 ()->PragmaProfile.fast(a),v->PragmaProfile.fast(a,v));
         toggle(l("GPU 구간 기록","GPU profiling"),l("1080p 모드에서 240프레임마다 한 장의 GPU 처리 시간을 구간별로 기록합니다. 측정 프레임에는 약간의 부하가 생길 수 있습니다.","Profile GPU work every 240 frames in HD modes. The sampled frame may take slightly longer."),
                 ()->PragmaProfile.trace(a),v->PragmaProfile.trace(a,v));
-        toggle(l("퀄컴 호환 모드","Qualcomm compatibility"),l("기본 퀄컴 드라이버에서 초기 셰이더 컴파일 충돌을 줄이기 위한 실험 옵션입니다. 새 장면에서 잠시 끊길 수 있습니다. Turnip에는 적용하지 않습니다.","Experimental startup protection on stock Qualcomm. First encounters may stutter. Turnip is unaffected."),
-                ()->PragmaProfile.safe(a),v->PragmaProfile.safe(a,v));
     }
     private void controls() {
         toggle(l("컨트롤러 진동","Controller vibration"),l("지원하는 게임과 컨트롤러에서 진동 피드백을 사용합니다.","Allow rumble on supported games and controllers."),

@@ -1,0 +1,32 @@
+{
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "static int g_sv_want, g_sv_up;",
+      "static int g_sv_want; static _Atomic int g_sv_up;\nstatic unsigned prg_save_requested; // g_sv_mu protects requests, never held during driver calls or writes\nstatic _Atomic unsigned prg_save_finished;\nvoid prg_save_checkpoint(int wait_for_saver) {\n    if (!atomic_load(&g_sv_up)) return;\n    pthread_mutex_lock(&g_sv_mu);\n    unsigned ticket = ++prg_save_requested;\n    g_sv_want = 2; // bypass the 20 s timer and routine-only snapshot deferral\n    pthread_cond_signal(&g_sv_cv);\n    pthread_mutex_unlock(&g_sv_mu);\n    if (!wait_for_saver) return;\n    // Exit worker only. The Activity also has an independent process-exit deadline.\n    for (int i = 0; i < 50 && atomic_load(&prg_save_finished) < ticket; ++i) usleep(10000);\n    VLOG(\"[PRG-CACHE] exit checkpoint %s\", atomic_load(&prg_save_finished) >= ticket ? \"processed\" : \"timed out\");\n}"
+    ],
+    [
+      "int routine = g_sv_want == 1; g_sv_want = 0; pthread_mutex_unlock(&g_sv_mu);",
+      "int routine = g_sv_want == 1;\n        unsigned ticket = prg_save_requested;\n        g_sv_want = 0; pthread_mutex_unlock(&g_sv_mu);"
+    ],
+    [
+      "pthread_mutex_lock(&g_save_mu); save_now(routine); pthread_mutex_unlock(&g_save_mu);",
+      "pthread_mutex_lock(&g_save_mu); save_now(routine); pthread_mutex_unlock(&g_save_mu);\n        atomic_store(&prg_save_finished, ticket);"
+    ],
+    [
+      "void vka_pso_save(int force) {",
+      "void vka_pso_save(int force) {\n#ifdef __ANDROID__\n    // onStop and manual pause call mtl_drain on the UI thread. Keep synchronous\n    // forced writes on other threads (including the host's SIGTERM path).\n    if (force == 1 && gettid() == getpid()) { prg_save_checkpoint(0); return; }\n#endif"
+    ]
+  ],
+  "dm/host/android/input_android.c": [
+    [
+      "void nxhost_lifecycle(int ev) {",
+      "void nxhost_lifecycle(int ev) {\n    // Exit checkpoint sent by GameActivity's worker. Never wait under g_lc_mu.\n    if (ev == 6) {\n        extern void prg_save_checkpoint(int) __attribute__((weak));\n        if (prg_save_checkpoint) prg_save_checkpoint(1);\n        return;\n    }"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/GameActivity.java": [
+    [
+      "        new Handler(Looper.getMainLooper()).postDelayed(() -> android.os.Process.killProcess(android.os.Process.myPid()), 300);",
+      "        Handler exit = new Handler(Looper.getMainLooper());\n        Runnable kill = () -> android.os.Process.killProcess(android.os.Process.myPid());\n        if (!hostRunning) { exit.postDelayed(kill, 300); return; }\n        long earliest = android.os.SystemClock.uptimeMillis() + 300;\n        exit.postDelayed(kill, 900); // watchdog independent of the native saver and its worker\n        new Thread(() -> {\n            Native.lifecycle(6); // request one last pipeline checkpoint before process death\n            exit.postAtTime(kill, earliest);\n        }, \"prg-exit-cache\").start();"
+    ]
+  ]
+}

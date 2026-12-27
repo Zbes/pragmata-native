@@ -9,7 +9,7 @@ import tempfile
 vk = (Path(sys.argv[1] if len(sys.argv) > 1 else "runtime") / "dm/gfx/vk_android").resolve()
 shader = (vk / "vka_shader.c").read_text(encoding="utf8")
 assert shader.count("if (prg_q_target(s)) return prg_q_variant(s);") == 1
-assert shader.count("if (w && prg_q_target(s) && m->variant == DMSH_VK_MOD_BASE) prg_q_base(&w, nb);") == 1
+assert shader.count("if (w && prg_q_target(s) && m->variant == DMSH_VK_MOD_BASE && !prg_q_rebuild(s, &w, nb)) prg_q_base(&w, nb);") == 1
 assert "int var = cs_variant(s);" in shader and "const int variant = cs_variant(s);" in shader
 pso = (vk / "vka_pso.c").read_text(encoding="utf8")
 assert "PRG QCOM SAFE compute begin" in pso and "PRG QCOM SAFE compute end" in pso

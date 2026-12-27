@@ -1,0 +1,12 @@
+{
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "static void pw_load(void) {",
+      "// Cold Turnip acceleration may reuse same-driver pipeline *keys* only.\n// pw_take validates records and the active driver compiles its own pipelines.\nstatic FILE *prg_seed_keys(void) {\n    const char *cs = getenv(\"DM_PRG_TURNIP_CS\"), *pf = getenv(\"DM_VK_PREWARM_FILE\"), *pc = getenv(\"DM_VK_PCACHE\");\n    if (!cs || strcmp(cs, \"1\") || V.driver_id != VK_DRIVER_ID_MESA_TURNIP ||\n        (pf && *pf) || (pc && *pc)) return NULL;\n    size_t n = strlen(g_pw_path), end = n;\n    if (n >= 3 && !strncmp(g_pw_path + n - 3, \".c\", 2) && g_pw_path[n-1] >= '1' && g_pw_path[n-1] <= '7')\n        end -= 3;\n    if (end <= 5 || memcmp(g_pw_path + end - 5, \".prg1\", 5)) return NULL;\n    char previous[sizeof g_pw_path];\n    memcpy(previous, g_pw_path, end - 5);\n    memcpy(previous + end - 5, g_pw_path + end, n - end + 1);\n    FILE *f = fopen(previous, \"rb\");\n    if (f) VLOG(\"[PRG-CS] prewarm: seeding %s with read-only keys from %s\", g_pw_path, previous);\n    return f;\n}\nstatic void pw_load(void) {"
+    ],
+    [
+      "    FILE *f = fopen(g_pw_path, \"rb\");",
+      "    FILE *f = fopen(g_pw_path, \"rb\");\n    if (!f && errno == ENOENT && (f = prg_seed_keys())) g_pw_dirty = 1;"
+    ]
+  ]
+}
