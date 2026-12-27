@@ -1,0 +1,478 @@
+{
+  "android/app/src/main/res/values-ar/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">لتثبيت التحديث، اسمح لـ Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">لتثبيت التحديث، اسمح لـ PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">أثناء تفعيله، يستطيع adb وأي تطبيق آخر على هذا الهاتف إضافة الألعاب وبدء التجهيز وتثبيت تعريف GPU أو اختياره عبر مشغّل Banana Native",
+      "<string name=\"settings_adb_control_warning\">أثناء تفعيله، يستطيع adb وأي تطبيق آخر على هذا الهاتف إضافة الألعاب وبدء التجهيز وتثبيت تعريف GPU أو اختياره عبر مشغّل PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">افتح Banana Native واضغط «تشغيل».</string>",
+      "<string name=\"prepare_open_and_tap_play\">افتح PRAGMATA Android واضغط «تشغيل».</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">متوقف: تهبط اللعبة إلى 30 fps عندما لا تثبت على 60، كما على الجهاز الأصلي. مفعّل: تعمل اللعبة دائمًا بوضع 60 fps ولا يحجز Banana Native",
+      "<string name=\"game_hold60_text\">متوقف: تهبط اللعبة إلى 30 fps عندما لا تثبت على 60، كما على الجهاز الأصلي. مفعّل: تعمل اللعبة دائمًا بوضع 60 fps ولا يحجز PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"تقرير جاهزية nxnative: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"تقرير جاهزية PRAGMATA Android: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">تطبيق الإصدار فقط (dev.bananative.android) يتحقق من التحديثات. أما تطبيق الاختبار فيتحقق عندما يحدد update.txt في مجلد ملفاته repo= أو url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">يفتح البحث عن التحديثات أحدث إصدار من PRAGMATA Android على GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>موز</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-de/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Um das Update zu installieren, erlaube Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Um das Update zu installieren, erlaube PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Solange sie an ist, können adb und jede andere App auf diesem Handy über den Launcher von Banana Native",
+      "<string name=\"settings_adb_control_warning\">Solange sie an ist, können adb und jede andere App auf diesem Handy über den Launcher von PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Öffne Banana Native und tippe auf „Spielen“.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Öffne PRAGMATA Android und tippe auf „Spielen“.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Aus: Das Spiel fällt auf 30 fps, wenn es 60 nicht halten kann, wie auf der Konsole. An: Das Spiel läuft immer in seinem 60-fps-Modus und Banana Native",
+      "<string name=\"game_hold60_text\">Aus: Das Spiel fällt auf 30 fps, wenn es 60 nicht halten kann, wie auf der Konsole. An: Das Spiel läuft immer in seinem 60-fps-Modus und PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"nxnative-Bereitschaftsbericht: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"PRAGMATA Android-Bereitschaftsbericht: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Nur die Release-App (dev.bananative.android) sucht nach Updates. Eine Test-App sucht, wenn update.txt in ihrem Dateiordner repo= oder url= nennt.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Die Update-Suche öffnet die neueste Version von PRAGMATA Android auf GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Bananen</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-es/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Para instalar la actualización, permite que Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Para instalar la actualización, permite que PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Mientras esté activado, adb, y cualquier otra app de este teléfono, puede añadir juegos, iniciar Preparar e instalar o elegir un controlador de GPU a través del launcher de Banana Native",
+      "<string name=\"settings_adb_control_warning\">Mientras esté activado, adb, y cualquier otra app de este teléfono, puede añadir juegos, iniciar Preparar e instalar o elegir un controlador de GPU a través del launcher de PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Abre Banana Native y toca Jugar.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Abre PRAGMATA Android y toca Jugar.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Desactivado: el juego baja a 30 fps cuando no puede mantener 60, como en la consola. Activado: el juego siempre ejecuta su modo de 60 fps y Banana Native",
+      "<string name=\"game_hold60_text\">Desactivado: el juego baja a 30 fps cuando no puede mantener 60, como en la consola. Activado: el juego siempre ejecuta su modo de 60 fps y PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"Informe de aptitud de nxnative: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"Informe de aptitud de PRAGMATA Android: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Solo la app de versión final (dev.bananative.android) busca actualizaciones. Una app de pruebas busca cuando update.txt en su carpeta de archivos indica repo= o url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Buscar actualizaciones abre la última versión de PRAGMATA Android en GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Plátanos</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-fr/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Pour installer la mise à jour, autorisez Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Pour installer la mise à jour, autorisez PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Tant qu\\'il est activé, adb, et toute autre app de ce téléphone, peut ajouter des jeux, lancer Préparer et installer ou choisir un pilote GPU via le lanceur de Banana Native",
+      "<string name=\"settings_adb_control_warning\">Tant qu\\'il est activé, adb, et toute autre app de ce téléphone, peut ajouter des jeux, lancer Préparer et installer ou choisir un pilote GPU via le lanceur de PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Ouvrez Banana Native et touchez Jouer.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Ouvrez PRAGMATA Android et touchez Jouer.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Désactivé : le jeu descend à 30 ips quand il ne peut pas tenir 60, comme sur la console. Activé : le jeu tourne toujours en mode 60 ips et Banana Native",
+      "<string name=\"game_hold60_text\">Désactivé : le jeu descend à 30 ips quand il ne peut pas tenir 60, comme sur la console. Activé : le jeu tourne toujours en mode 60 ips et PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"Rapport de compatibilité nxnative : \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"Rapport de compatibilité PRAGMATA Android : \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Seule l\\'app de version finale (dev.bananative.android) cherche des mises à jour. Une app de test cherche quand update.txt dans son dossier de fichiers indique repo= ou url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">La recherche de mises à jour ouvre la dernière version de PRAGMATA Android sur GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Bananes</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-it/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Per installare l\\'aggiornamento, consenti a Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Per installare l\\'aggiornamento, consenti a PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Finché è attivo, adb e qualsiasi altra app su questo telefono possono aggiungere giochi, avviare Prepara e installare o scegliere un driver GPU tramite il launcher di Banana Native",
+      "<string name=\"settings_adb_control_warning\">Finché è attivo, adb e qualsiasi altra app su questo telefono possono aggiungere giochi, avviare Prepara e installare o scegliere un driver GPU tramite il launcher di PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Apri Banana Native e tocca Gioca.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Apri PRAGMATA Android e tocca Gioca.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">No: il gioco scende a 30 fps quando non riesce a mantenere i 60, come su console. Sì: il gioco usa sempre la sua modalità a 60 fps e Banana Native",
+      "<string name=\"game_hold60_text\">No: il gioco scende a 30 fps quando non riesce a mantenere i 60, come su console. Sì: il gioco usa sempre la sua modalità a 60 fps e PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"Rapporto di idoneità di nxnative: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"Rapporto di idoneità di PRAGMATA Android: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Solo l\\'app di rilascio (dev.bananative.android) cerca aggiornamenti. Un\\'app di test cerca quando update.txt nella sua cartella dei file indica repo= o url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Il controllo degli aggiornamenti apre la versione più recente di PRAGMATA Android su GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Banane</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-ko/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">업데이트를 설치하려면 Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">업데이트를 설치하려면 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">켜져 있는 동안에는 adb와 이 휴대폰의 다른 앱이 묻지 않고 Banana Native",
+      "<string name=\"settings_adb_control_warning\">켜져 있는 동안에는 adb와 이 휴대폰의 다른 앱이 묻지 않고 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Banana Native를 열고 플레이를 탭하세요.</string>",
+      "<string name=\"prepare_open_and_tap_play\">PRAGMATA Android를 열고 게임 시작을 누르세요.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">끔: 본체처럼 60fps를 유지하지 못하면 30fps로 떨어져요. 켬: 게임이 항상 60fps 모드로 실행되고 Banana Native",
+      "<string name=\"game_hold60_text\">끔: 본체처럼 60fps를 유지하지 못하면 30fps로 떨어져요. 켬: 게임이 항상 60fps 모드로 실행되고 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"nxnative 준비 상태 보고서: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"PRAGMATA Android 준비 상태 보고서: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">릴리스 앱(dev.bananative.android)만 업데이트를 확인해요. 테스트 앱은 파일 폴더의 update.txt에 repo= 또는 url=이 있을 때 확인해요.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">업데이트 확인을 누르면 GitHub의 PRAGMATA Android 최신 릴리즈가 열립니다.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>바나나</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-pl/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Aby zainstalować aktualizację, zezwól Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Aby zainstalować aktualizację, zezwól PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Gdy jest włączone, adb i każda inna aplikacja na tym telefonie mogą dodawać gry, uruchamiać Przygotuj oraz instalować lub wybierać sterownik GPU przez launcher Banana Native",
+      "<string name=\"settings_adb_control_warning\">Gdy jest włączone, adb i każda inna aplikacja na tym telefonie mogą dodawać gry, uruchamiać Przygotuj oraz instalować lub wybierać sterownik GPU przez launcher PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Otwórz Banana Native i dotknij Graj.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Otwórz PRAGMATA Android i dotknij Graj.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Wyłączone: gra spada do 30 fps, gdy nie utrzyma 60, jak na konsoli. Włączone: gra zawsze działa w trybie 60 fps, a Banana Native",
+      "<string name=\"game_hold60_text\">Wyłączone: gra spada do 30 fps, gdy nie utrzyma 60, jak na konsoli. Włączone: gra zawsze działa w trybie 60 fps, a PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"raport gotowości nxnative: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"raport gotowości PRAGMATA Android: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Tylko aplikacja wydaniowa (dev.bananative.android) sprawdza aktualizacje. Aplikacja testowa sprawdza, gdy update.txt w jej folderze plików podaje repo= lub url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Sprawdzanie aktualizacji otwiera najnowsze wydanie PRAGMATA Android w serwisie GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Banany</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-tr/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Güncellemeyi kurmak için Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Güncellemeyi kurmak için PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Açıkken adb ve bu telefondaki diğer tüm uygulamalar, Banana Native",
+      "<string name=\"settings_adb_control_warning\">Açıkken adb ve bu telefondaki diğer tüm uygulamalar, PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Banana Native\\'i açın ve Oyna\\'ya dokunun.</string>",
+      "<string name=\"prepare_open_and_tap_play\">PRAGMATA Android\\'i açın ve Oyna\\'ya dokunun.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Kapalı: oyun 60\\'ı tutamadığında konsoldaki gibi 30 fps\\'e düşer. Açık: oyun her zaman 60 fps modunda çalışır ve Banana Native",
+      "<string name=\"game_hold60_text\">Kapalı: oyun 60\\'ı tutamadığında konsoldaki gibi 30 fps\\'e düşer. Açık: oyun her zaman 60 fps modunda çalışır ve PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"nxnative hazırlık raporu: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"PRAGMATA Android hazırlık raporu: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Yalnızca sürüm uygulaması (dev.bananative.android) güncellemeleri denetler. Bir test uygulaması, dosyalar klasöründeki update.txt repo= veya url= belirttiğinde denetler.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Güncelleme denetimi GitHub üzerindeki en son PRAGMATA Android sürümünü açar.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Muzlar</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-uk/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">Щоб встановити оновлення, дозвольте Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">Щоб встановити оновлення, дозвольте PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">Поки цей параметр увімкнено, adb і будь-який інший додаток на цьому телефоні можуть додавати ігри, запускати підготовку та встановлювати чи обирати драйвер GPU через лаунчер Banana Native",
+      "<string name=\"settings_adb_control_warning\">Поки цей параметр увімкнено, adb і будь-який інший додаток на цьому телефоні можуть додавати ігри, запускати підготовку та встановлювати чи обирати драйвер GPU через лаунчер PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Відкрийте Banana Native та натисніть «Грати».</string>",
+      "<string name=\"prepare_open_and_tap_play\">Відкрийте PRAGMATA Android та натисніть «Грати».</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Вимкнено: гра знижує частоту до 30 fps, коли не може втримати 60, як на консолі. Увімкнено: гра завжди працює в режимі 60 fps, а Banana Native",
+      "<string name=\"game_hold60_text\">Вимкнено: гра знижує частоту до 30 fps, коли не може втримати 60, як на консолі. Увімкнено: гра завжди працює в режимі 60 fps, а PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"звіт про готовність nxnative: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"звіт про готовність PRAGMATA Android: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Лише релізна версія додатка (dev.bananative.android) перевіряє оновлення. Тестова збірка перевіряє їх, якщо у файлі update.txt у її папці files вказано repo= або url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Перевірка оновлень відкриває останній випуск PRAGMATA Android на GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Банани</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-zh-rCN/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">要安装更新，请允许 Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">要安装更新，请允许 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">开启后，adb 以及这部手机上的任何其他应用都可以通过 Banana Native",
+      "<string name=\"settings_adb_control_warning\">开启后，adb 以及这部手机上的任何其他应用都可以通过 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">打开 Banana Native 并点按“开始游戏”。</string>",
+      "<string name=\"prepare_open_and_tap_play\">打开 PRAGMATA Android 并点按“开始游戏”。</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">关：游戏无法维持 60 时降到 30 fps，与主机相同。开：游戏始终运行其 60 fps 模式，Banana Native",
+      "<string name=\"game_hold60_text\">关：游戏无法维持 60 时降到 30 fps，与主机相同。开：游戏始终运行其 60 fps 模式，PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">nxnative 就绪报告：</string>",
+      "<string name=\"ready_nxnative_readiness_report\">PRAGMATA Android 就绪报告：</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">只有正式版应用（dev.bananative.android）会检查更新。测试版应用在其 files 文件夹中的 update.txt 指定了 repo= 或 url= 时才会检查。</string>",
+      "<string name=\"settings_only_the_release_app_dev\">检查更新将打开 GitHub 上最新发布的 PRAGMATA Android 版本。</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>香蕉</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values-zh-rTW/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">要安裝更新，請允許 Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">要安裝更新，請允許 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">開啟後，adb 以及這部手機上的任何其他應用程式都可以透過 Banana Native",
+      "<string name=\"settings_adb_control_warning\">開啟後，adb 以及這部手機上的任何其他應用程式都可以透過 PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">開啟 Banana Native 並點按“開始遊戲”。</string>",
+      "<string name=\"prepare_open_and_tap_play\">開啟 PRAGMATA Android 並點按“開始遊戲”。</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">關：遊戲無法維持 60 時降到 30 fps，與主機相同。開：遊戲始終執行其 60 fps 模式，Banana Native",
+      "<string name=\"game_hold60_text\">關：遊戲無法維持 60 時降到 30 fps，與主機相同。開：遊戲始終執行其 60 fps 模式，PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">nxnative 就緒報告：</string>",
+      "<string name=\"ready_nxnative_readiness_report\">PRAGMATA Android 就緒報告：</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">只有正式版應用程式（dev.bananative.android）會檢查更新。測試版應用程式在其 files 資料夾中的 update.txt 指定了 repo= 或 url= 時才會檢查。</string>",
+      "<string name=\"settings_only_the_release_app_dev\">檢查更新會開啟 GitHub 上最新發佈的 PRAGMATA Android 版本。</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>香蕉</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/src/main/res/values/strings.xml": [
+    [
+      "<string name=\"home_banana_native\">Banana Native",
+      "<string name=\"home_banana_native\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_to_install_the_update_allow\">To install the update, allow Banana Native",
+      "<string name=\"settings_to_install_the_update_allow\">To install the update, allow PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_adb_control_warning\">While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU driver through Banana Native",
+      "<string name=\"settings_adb_control_warning\">While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU driver through PRAGMATA Android"
+    ],
+    [
+      "<string name=\"settings_banana_native_version\">Banana Native",
+      "<string name=\"settings_banana_native_version\">PRAGMATA Android"
+    ],
+    [
+      "<string name=\"prepare_open_and_tap_play\">Open Banana Native and tap Play.</string>",
+      "<string name=\"prepare_open_and_tap_play\">Open PRAGMATA Android and tap Play.</string>"
+    ],
+    [
+      "<string name=\"game_hold60_text\">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and Banana Native",
+      "<string name=\"game_hold60_text\">Off: the game drops to 30 fps when it cannot keep 60, as on the console. On: the game always runs its 60 fps mode and PRAGMATA Android"
+    ],
+    [
+      "<string name=\"ready_nxnative_readiness_report\">\"nxnative readiness report: \"</string>",
+      "<string name=\"ready_nxnative_readiness_report\">\"PRAGMATA Android readiness report: \"</string>"
+    ],
+    [
+      "<string name=\"settings_only_the_release_app_dev\">Only the release app (dev.bananative.android) checks for updates. A test app checks when update.txt in its files folder names repo= or url=.</string>",
+      "<string name=\"settings_only_the_release_app_dev\">Check for updates opens the latest PRAGMATA Android release on GitHub.</string>"
+    ],
+    [
+      "<string-array name=\"arr_background\">\n        <item>Bananas</item>",
+      "<string-array name=\"arr_background\">\n        <item>PRAGMATA</item>"
+    ]
+  ],
+  "android/app/build.gradle": [
+    [
+      "        resValue 'string', 'app_name', nxPlay || nxLive ? 'Banana Native' : (nxAppId || nxApp) && nxLabel ? nxLabel : nxApp ? nxLabel : 'Banana Native test'",
+      "        resValue 'string', 'app_name', (nxLabel ?: 'PRAGMATA Android')"
+    ],
+    [
+      "def nxLabel = providers.gradleProperty('nxLabel').getOrElse(nxApp ? \"Banana Native $nxApp\" : '')",
+      "def nxLabel = providers.gradleProperty('nxLabel').getOrElse('PRAGMATA Android')"
+    ]
+  ],
+  "android/app/src/main/AndroidManifest.xml": [
+    [
+      "            android:name=\".MainActivity\"",
+      "            android:name=\".MainActivity\"\n            android:label=\"@string/app_name\""
+    ],
+    [
+      "            android:name=\".GameActivity\"",
+      "            android:name=\".GameActivity\"\n            android:label=\"@string/app_name\""
+    ]
+  ]
+}

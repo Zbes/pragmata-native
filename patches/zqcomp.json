@@ -1,0 +1,8 @@
+{
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "    else { int bs = build_begin(\"compute pipeline\", cs->key, 0); r = vk.vkCreateComputePipelines(V.dev, g_pc, 1, &ci, NULL, &p); build_end(bs); }",
+      "    else {\n        // Stock Adreno LLVM failed during startup with this shader still pending\n        // in async mode and last sampled in synchronous mode. Isolate just its\n        // compile, retaining descriptor, dispatch-base and subgroup requirements.\n        VkPipelineCache cache = g_pc;\n        int trace = 0;\n        if (V.prg_qcom_safe && cs->key == 0xe0130b0c599353e7ull) {\n            ci.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;\n            cache = VK_NULL_HANDLE;\n            static _Atomic unsigned attempts;\n            trace = atomic_fetch_add_explicit(&attempts, 1u, memory_order_relaxed) < 4u;\n        }\n        int bs = build_begin(\"compute pipeline\", cs->key, 0);\n        if (trace)\n            VLOG(\"PRG QCOM SAFE compute begin key=%016llx tid=%d no-opt, no app cache, flags=%#x subgroup=%u shared=%u\",\n                 (unsigned long long)cs->key, (int)gettid(), (unsigned)ci.flags, pin, (unsigned)cs->e->shared);\n        r = vk.vkCreateComputePipelines(V.dev, cache, 1, &ci, NULL, &p);\n        build_end(bs);\n        if (trace)\n            VLOG(\"PRG QCOM SAFE compute end key=%016llx tid=%d result=%d %.1f ms\",\n                 (unsigned long long)cs->key, (int)gettid(), (int)r, (now_ns() - t0) / 1e6);\n    }"
+    ]
+  ]
+}

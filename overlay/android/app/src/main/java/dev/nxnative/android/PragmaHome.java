@@ -373,10 +373,10 @@ final class PragmaHome extends LinearLayout {
         return true;
     }
     private void graphics() {
-        String[] modes=ko?new String[]{"성능","균형","화질","저부하"}:new String[]{"Performance","Balanced","Quality","Light"};
+        String[] modes=ko?new String[]{"성능","균형","화질","저부하","720p 경량"}:new String[]{"Performance","Balanced","Quality","Light","720p Lite"};
         row(l("8 Elite 프리셋","8 Elite preset"),
-                l("30 FPS 목표 · 성능과 균형은 558p, 화질은 720p, 저부하는 360p에서 1080p로 확대합니다. 세부 조정에서 개별 변경할 수 있습니다. 다음 실행부터 적용합니다.",
-                  "Targets 30 FPS at 1080p. Performance and Balanced use 558p, Quality 720p, Light 360p. Customize in Detail. Applies on next launch."),
+                l("30 FPS 목표 · 558p 성능·균형, 720p 화질·경량, 360p 저부하 중 선택하세요. 720p 경량은 3D 해상도를 유지하고 그림자와 확대 비용을 줄입니다. 다음 실행에 적용됩니다.",
+                  "Targets 30 FPS at 1080p. Performance and Balanced use 558p, Quality and 720p Lite use 720p, Light 360p. Customize in Detail. Applies on next launch."),
                 ()->{int i=PragmaProfile.preset(a);return i<0?l("사용자 설정","Custom"):modes[i];},
                 n->{int i=PragmaProfile.preset(a);PragmaProfile.preset(a,Math.floorMod((i<0&&n<0?0:i)+n,modes.length));},false);
         choose(l("3D → 출력 해상도","3D → output"),
@@ -396,6 +396,9 @@ final class PragmaHome extends LinearLayout {
                 new String[]{l("바이리니어","Bilinear"),"SGSR 1",l("바이큐빅","Bicubic"),"FSR 1"},()->PragmaProfile.filter(a),n->PragmaProfile.filter(a,n));
         toggle(l("성능 HUD","Performance HUD"),l("게임 위에 성능 정보를 표시합니다. 사이드 메뉴에서 표시 항목을 바꿀 수 있습니다.","Adjust the in-game performance readout in the side menu."),
                 ()->PragmaProfile.hud(a),v->PragmaProfile.hud(a,v));
+        choose(l("HUD 배치","HUD layout"),l("가로형은 화면 너비에 맞춰 FPS와 프레임 시간, GPU 시간을 우선합니다. 게임 사이드 메뉴에서도 변경할 수 있습니다.","Horizontal layout prioritizes FPS, frame time and GPU time. Switch layouts in-game too."),
+                new String[]{l("세로형","Vertical"),l("가로형","Horizontal")},()->PragmaHud.strip(a)?1:0,i->PragmaHud.strip(a,i==1));
+        link(l("HUD 미리보기","Preview HUD"),l("예시 수치로 HUD의 크기와 모양을 확인하세요.","See size and layout with sample readings."),()->PragmaHud.preview(a,this::refreshValues));
         link(l("GPU 드라이버","GPU driver"),l("시스템 드라이버나 설치한 드라이버를 선택하세요. 게임이 종료되면 설치한 Turnip과 비교하세요.","Select a driver for the next launch. If startup fails, compare with a compatible Turnip build."),a::chooseDriver);
     }
     private void option(int field,String name,String hint,String[] values,String[] display){
@@ -423,6 +426,10 @@ final class PragmaHome extends LinearLayout {
                 ()->"1".equals(PragmaProfile.detail(a,5)),v->PragmaProfile.detail(a,5,v?"1":"0"));
         toggle(l("선택적 VRS","Selective VRS"),l("지원 GPU의 일부 장면에서 픽셀 연산을 줄입니다. 시스템 드라이버 호환 모드에서는 적용하지 않습니다.","Use a coarse shading rate on selected passes where supported. Disabled in system compatibility mode."),
                 ()->PragmaProfile.vrs(a),v->PragmaProfile.vrs(a,v));
+        toggle(l("Turnip 가속","Turnip acceleration"),l("1080p 모드에서 읽기 전용 버퍼의 저장을 줄이고 명령 슬롯을 늘립니다. 여유 RAM이 충분하면 텍스처 교체 대기 완화를 위해 약 200 MB를 더 쓸 수 있습니다. 화면 이상이나 입력 지연이 생기면 끄세요.","Reduce read-only stores and use 12 queue slots in HD modes. Extra texture sets may use about 200 MB where memory allows. Disable for glitches or input lag."),
+                ()->PragmaProfile.fast(a),v->PragmaProfile.fast(a,v));
+        toggle(l("GPU 구간 기록","GPU profiling"),l("1080p 모드에서 240프레임마다 한 장의 GPU 처리 시간을 구간별로 기록합니다. 측정 프레임에는 약간의 부하가 생길 수 있습니다.","Profile GPU work every 240 frames in HD modes. The sampled frame may take slightly longer."),
+                ()->PragmaProfile.trace(a),v->PragmaProfile.trace(a,v));
         toggle(l("퀄컴 호환 모드","Qualcomm compatibility"),l("기본 퀄컴 드라이버에서 초기 셰이더 컴파일 충돌을 줄이기 위한 실험 옵션입니다. 새 장면에서 잠시 끊길 수 있습니다. Turnip에는 적용하지 않습니다.","Experimental startup protection on stock Qualcomm. First encounters may stutter. Turnip is unaffected."),
                 ()->PragmaProfile.safe(a),v->PragmaProfile.safe(a,v));
     }

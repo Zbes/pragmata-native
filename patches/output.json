@@ -3,10 +3,6 @@
     [
       "        SurfaceView surface = new SurfaceView(this);\n        surface.getHolder().addCallback(this);",
       "        SurfaceView surface = new SurfaceView(this);\n        if (PragmaProfile.ID.equalsIgnoreCase(id) && PragmaProfile.fullHd(this)) {\n            // Keep the full view and TouchControls in the same coordinate space. Scale only\n            // its backing canvas: 2560x1600 -> 1920x1200 with a fitted 1920x1080 picture.\n            surface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {\n                int w = r - l, h = b - t;\n                if (w <= 0 || h <= 0 || (w == or - ol && h == ob - ot)) return;\n                if (w <= 1920 || h <= 1080 || w <= h) {\n                    surface.getHolder().setSizeFromLayout();\n                    return;\n                }\n                double ratio = Math.max(1920.0 / w, 1080.0 / h);\n                surface.getHolder().setFixedSize((int)Math.round(w * ratio), (int)Math.round(h * ratio));\n            });\n        }\n        surface.getHolder().addCallback(this);"
-    ],
-    [
-      "            runPresentationScale = PragmataGraphics.value(env, PragmataGraphics.PRESENT);",
-      "            if (\"1\".equals(PragmataGraphics.value(env, \"DM_PRG_FULL_HD\"))) {\n                // The host draws in buffer pixels. Let fpsTick use the full-resolution\n                // Android HUD, as it does with the built-in device scaler.\n                env.removeIf(line -> line.startsWith(\"DM_VK_OVERLAY=\"));\n                env.add(\"DM_VK_OVERLAY=0\");\n            }\n            runPresentationScale = PragmataGraphics.value(env, PragmataGraphics.PRESENT);"
     ]
   ],
   "dm/gfx/vk_android/vka_present.c": [

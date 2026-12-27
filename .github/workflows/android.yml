@@ -48,6 +48,14 @@ jobs:
           aarch64-linux-gnu-gcc -std=c11 -static -I runtime tools/test_profiles.c -lm -o /tmp/prg-arm
           qemu-aarch64 /tmp/prg-arm
           python3 tools/check_drivers.py runtime
+          python3 tools/check_vrs.py runtime
+          for t in dsplanes poolslot rp_area; do
+            src=runtime/dm/host/tests/t_android_$t.c
+            gcc -std=gnu11 "$src" -lm -o /tmp/check-$t
+            /tmp/check-$t
+            aarch64-linux-gnu-gcc -std=gnu11 -static "$src" -lm -o /tmp/check-arm-$t
+            qemu-aarch64 /tmp/check-arm-$t
+          done
       - name: Verify Vulkan descriptor fills on host and ARM64
         run: python tools/check_c2.py runtime
       - name: Test the actual game profile, launch tasks and Korean game settings
@@ -55,7 +63,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext dm.tools.tests.test_android_driverzip
+          python -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext dm.tools.tests.test_android_driverzip dm.tools.tests.test_android_signer
           mkdir -p /tmp/pg-test
           javac -encoding UTF-8 -d /tmp/pg-test android/app/src/main/java/dev/nxnative/android/{PragmataGraphics,DlssTune,Words,BatteryTelemetry,GameLanguage}.java android/app/src/jvmtest/java/dev/nxnative/android/{PragmataGraphicsJvmTest,GameLanguageJvmTest}.java
           java -ea -cp /tmp/pg-test dev.nxnative.android.PragmataGraphicsJvmTest
@@ -66,7 +74,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/candidate/')
         run: |
           set -eu
-          dir="$RUNNER_TEMP/source/pragmata-android-0.30"
+          dir="$RUNNER_TEMP/source/pragmata-android-0.31"
           mkdir -p "$dir/runtime" source
           git archive HEAD | tar -xf - -C "$dir"
           tar --exclude=.git -C runtime -cf - . | tar -C "$dir/runtime" -xf -
@@ -75,8 +83,8 @@ jobs:
           test -f "$dir/runtime/dm/gfx/vk_android/vka_bind.c"
           test -f "$dir/runtime/android/ondevice/build.sh"
           test -z "$(find "$dir" \( -name .git -o -name '*.nsp' -o -name '*.nup' -o -name '*.keys' -o -name '*.apk' -o -name '*.jks' -o -name '*.pfx' \) -print -quit)"
-          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.30-source.tar.gz pragmata-android-0.30
-          (cd source && sha256sum pragmata-android-0.30-source.tar.gz)
+          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.31-source.tar.gz pragmata-android-0.31
+          (cd source && sha256sum pragmata-android-0.31-source.tar.gz)
           echo "PASS: complete source package with pinned runtime"
       - name: Build ARM64 runtime and native packer
         if: ${{ !cancelled() }}
@@ -84,7 +92,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/candidate/')
         with:
-          name: pragmata-source-0.30
+          name: pragmata-source-0.31
           path: source
           retention-days: 10
           compression-level: 0

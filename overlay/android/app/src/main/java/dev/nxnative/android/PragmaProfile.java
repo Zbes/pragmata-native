@@ -36,6 +36,7 @@ final class PragmaProfile {
     private static void seed(SharedPreferences p, boolean reset) {
         SharedPreferences.Editor edit = p.edit();
         if (reset) {
+            edit.remove("prg_turnip_fast").remove("prg_frame_trace");
             for (String key:DETAIL) edit.remove(graphicsKey(key));
             for (String key:new String[]{PRESENT,VRS,QCOM_SAFE}) edit.remove(graphicsKey(key));
             edit.putBoolean(gameKey("stretch"),false).putInt(gameKey("picture_size"),100);
@@ -64,6 +65,10 @@ final class PragmaProfile {
     }
     static boolean safe(Context c) { return !"0".equals(local(c,QCOM_SAFE,"1")); }
     static void safe(Context c, boolean on) { PragmataSettings.set(c,ID,QCOM_SAFE,on?"1":"0"); }
+    static boolean fast(Context c) { return Prefs.of(c).getBoolean("prg_turnip_fast",true); }
+    static void fast(Context c,boolean v) { Prefs.of(c).edit().putBoolean("prg_turnip_fast",v).commit(); }
+    static boolean trace(Context c) { return Prefs.of(c).getBoolean("prg_frame_trace",true); }
+    static void trace(Context c,boolean v) { Prefs.of(c).edit().putBoolean("prg_frame_trace",v).commit(); }
     static boolean fullHd(Context c) { return hd(local(c,OUTPUT_PROFILE,"")); }
     static int size(Context c) {
         int i = Arrays.asList(SIZES).indexOf(read(c,OUTPUT_PROFILE));
@@ -88,7 +93,7 @@ final class PragmaProfile {
     // Never relabel or overwrite existing choices at upgrade. Match the effective values.
     static int preset(Context c) {
         if (fps(c)!=30 || Lsfg.on(c,ID)) return -1;
-        for(int i=0;i<4;i++){
+        for(int i=0;i<5;i++){
             boolean same = true;
             for (Map.Entry<String,String> e:elite(i).entrySet()) {
                 if (!e.getValue().equals(local(c,e.getKey(),null))) { same=false; break; }

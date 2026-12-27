@@ -1,0 +1,74 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/Signer.java": [
+    [
+      "    /** The build tag without its mark: \"Banana Native &lt;buildId&gt;\" (play app), \"Banana Native test · &lt;buildId&gt;\" (test app) */\n    static String buildTag(boolean play, String buildId) { return \"Banana Native \" + (play ? \"\" : \"test · \") + buildId; }",
+      "    /** Product and build in diagnostic logs and readiness reports. */\n    static String buildTag(boolean play, String buildId) { return \"PRAGMATA Android \" + (play ? \"\" : \"test · \") + buildId; }"
+    ]
+  ],
+  "dm/tools/tests/test_android_signer.py": [
+    [
+      "TAG = 'Banana Native 0.1 · 6a6448d'",
+      "TAG = 'PRAGMATA Android 0.1 · 6a6448d'"
+    ],
+    [
+      "                         'launcher-2@4a15067|Banana Native test · launcher-2@4a15067')",
+      "                         'launcher-2@4a15067|PRAGMATA Android test · launcher-2@4a15067')"
+    ],
+    [
+      "        self.assertEqual(self.java('build', 0, '0.1.1', 'unknown', '+dirty', 'int'), 'int@unknown+dirty|Banana Native test · int@unknown+dirty')",
+      "        self.assertEqual(self.java('build', 0, '0.1.1', 'unknown', '+dirty', 'int'), 'int@unknown+dirty|PRAGMATA Android test · int@unknown+dirty')"
+    ],
+    [
+      "        self.assertEqual(self.java('build', 1, '0.3.51-preview', 'abc1234def', '-', 'main'), '0.3.51-preview · abc1234|Banana Native 0.3.51-preview · abc1234')   # a preview keeps its mark",
+      "        self.assertEqual(self.java('build', 1, '0.3.51-preview', 'abc1234def', '-', 'main'), '0.3.51-preview · abc1234|PRAGMATA Android 0.3.51-preview · abc1234')   # a preview keeps its mark"
+    ],
+    [
+      "        self.assertEqual(self.java('build', 1, '0.3.51', 'abc1234def', '-', 'main'), '0.3.51 · abc1234|Banana Native 0.3.51 · abc1234')               # a hotfix is plain",
+      "        self.assertEqual(self.java('build', 1, '0.3.51', 'abc1234def', '-', 'main'), '0.3.51 · abc1234|PRAGMATA Android 0.3.51 · abc1234')               # a hotfix is plain"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": [
+    [
+      "send.putExtra(Intent.EXTRA_SUBJECT, \"nxnative log \" + log.getName());",
+      "send.putExtra(Intent.EXTRA_SUBJECT, getString(R.string.app_name) + \" \" + log.getName());"
+    ],
+    [
+      "Intent.createChooser(send, \"Share \" + log.getName())",
+      "Intent.createChooser(send, getString(R.string.app_name) + \" · \" + log.getName())"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/ReadinessActivity.java": [
+    [
+      "Intent.EXTRA_SUBJECT, \"nxnative readiness report\"",
+      "Intent.EXTRA_SUBJECT, getString(R.string.app_name) + \" · \" + Tx.s(R.string.ready_readiness_report)"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/GameActivity.java": [
+    [
+      "Native.note(\"nxnative \" + BuildConfig.VERSION_NAME",
+      "Native.note(getString(R.string.app_name) + \" \" + BuildConfig.VERSION_NAME"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/Ui.java": [
+    [
+      "ClipData.newPlainText(\"Banana Native details\", text.getText())",
+      "ClipData.newPlainText(c.getString(R.string.app_name) + \" · \" + Tx.s(R.string.game_details), text.getText())"
+    ],
+    [
+      "    /** The banana with a face in a leaf-green circle (Home's header) */\n    static ImageView badge(Context c, int sizeDp) {\n        ImageView v = new ImageView(c);\n        v.setImageDrawable(new android.graphics.drawable.InsetDrawable(c.getDrawable(R.drawable.ic_banana_happy), -0.16f));   // the banana fills more of the circle\n        GradientDrawable g = new GradientDrawable();\n        g.setShape(GradientDrawable.OVAL);\n        g.setColor(0xFF1E5B3A);\n        v.setBackground(g);",
+      "    /** Match the launcher artwork when a shared header uses the app badge. */\n    static ImageView badge(Context c, int sizeDp) {\n        ImageView v = new ImageView(c);\n        v.setImageResource(R.mipmap.ic_launcher);"
+    ]
+  ],
+  "android/app/src/ondevice/java/dev/nxnative/android/PackService.java": [
+    [
+      "setSmallIcon(R.drawable.ic_banana_mono)",
+      "setSmallIcon(R.drawable.ic_pragmata_notification)"
+    ]
+  ],
+  "android/app/src/ondevice/java/dev/nxnative/android/LayerService.java": [
+    [
+      "setSmallIcon(R.drawable.ic_banana_mono)",
+      "setSmallIcon(R.drawable.ic_pragmata_notification)"
+    ]
+  ]
+}
