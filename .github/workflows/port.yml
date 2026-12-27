@@ -89,17 +89,21 @@ jobs:
           adb shell settings put system accelerometer_rotation 0
           adb shell wm user-rotation lock 0
           adb shell setprop debug.hwui.renderer skiagl
-          sleep 27
+          sleep 38
+          adb logcat -G 12M || true
           curl --retry 4 --retry-all-errors --max-time 180 -fsSL https://github.com/Zbes/pragmata-native/releases/download/0.30/pragmata-android-0.30.apk -o /tmp/previous.apk
           echo 'c2c244e2820f8966442a97fc1f758a23dc0ee844544eed6dad3dc47b7ff8903e  /tmp/previous.apk' | sha256sum -c -
           if ! timeout 460 python3 -u tools/smoke.py delivery/pragmata-android-0.31.apk /tmp/previous.apk ||
              ! timeout 260 python3 -u tools/drive_smoke.py; then
-            timeout 12 adb logcat -d -t 240 | grep -E 'AndroidRuntime|DocumentsUI|DocumentsProvider|dev.pragmata' | tail -32 || true
+            timeout 12 adb logcat -d | grep -E 'ANR in|FATAL EXCEPTION|AndroidRuntime|DocumentsUI|DocumentsProvider|dev.pragmata|Choreographer|avc: denied' | tail -65 || true
+            timeout 6 adb shell dumpsys activity lastanr | head -25 || true
+            timeout 6 adb shell dumpsys activity top | grep -Ei 'ACTIVITY|dev.pragmata|mStopped' | tail -16 || true
             timeout 10 adb logcat -b crash -d || true
             timeout 6 adb shell dumpsys window | grep mCurrentFocus || true
             timeout 10 adb exec-out screencap -p >/tmp/failure.png || true
             exit 1
           fi
+          adb logcat -d | grep -E 'Displayed dev.pragmata|ANR in dev.pragmata|am_anr.*dev.pragmata|FATAL EXCEPTION' | tail -20 || true
       - name: Inspect emulator screens (no game files)
         if: always()
         run: |
