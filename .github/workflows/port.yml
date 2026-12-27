@@ -1,0 +1,111 @@
+name: Publish PRAGMATA Android 0.32
+on:
+  push:
+    branches: [build-0.32]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.32
+          run-id: 52103645157
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.32
+          run-id: 52102326928
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo 'd626feab08bffab87ff5911aa117c070fc9674543e7f60649a09209601dcc941  pragmata-android-0.32.apk' | sha256sum -c -
+          echo '0194b0205b87bbe305ad6f63249a3f7e682a6b2e3a810704a2d5c3b9a65673b0  pragmata-android-0.32-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.32.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.32.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='32' versionName='0.32'" /tmp/app
+          tar -tzf pragmata-android-0.32-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.32/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = '96efe392005fb697ae3f9c27c4117b5c9d320fa4'
+          test "$(gh api "$base/git/ref/heads/release/0.32" --jq .object.sha)" = '96efe392005fb697ae3f9c27c4117b5c9d320fa4'
+          test "$(gh api "$base/actions/runs/52103645157" --jq .head_sha)" = 'def3975ed913c49fa209ac4b47374e1e0822399b'
+          test "$(gh api "$base/actions/runs/52103645157" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52102326928" --jq .head_sha)" = '96efe392005fb697ae3f9c27c4117b5c9d320fa4'
+          test "$(gh api "$base/actions/runs/52102326928" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/17973333660" --jq .digest)" = 'sha256:ac541488db57630491cdee4bcc2bcd9a6b42444c63320240c2c688b3f9b278be'
+          test "$(gh api "$base/actions/artifacts/17973790518" --jq .digest)" = 'sha256:02923cc6cb4e3b250e8a29e5569b7495a0edb094fe43a4892f2b97e7266ee7d8'
+          test "$(gh api "$base/releases/latest" --jq .tag_name)" = "0.31"
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.32")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.32 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.32/pragmata-android-0.32.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.32/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.32/pragmata-android-0.32-source.tar.gz)
+
+          Android 13 이상 ARM64용입니다. 게임과 준비 작업을 종료한 뒤 **기존 0.31 위에 덮어 설치**하세요. 앱을 삭제하거나 게임을 다시 준비할 필요가 없습니다. 본인 소유의 게임 파일이 필요합니다.
+
+          ### 원작 540p를 기본으로
+
+          - **그래픽 → 프리셋 → 원작 540p**에서 내부 960 × 540을 GSR2 NEXT로 1280 × 720까지 복원하고 SGSR 1로 1920 × 1080까지 확대합니다. [Switch 2 독 모드 분석](https://nintendoeverything.com/pragmata-frame-rate-resolution/)을 참고해 입력과 출력 크기를 정했습니다. 이 앱의 복원 방식은 GSR2와 SGSR 1입니다.
+          - 새 설치와 설정 초기화의 기본값입니다. 실제 게임 프레임 상한은 30 FPS이고 그림자 맵은 512, 원거리 디테일은 65%입니다. 선택적 VRS와 프레임 생성은 꺼져 있습니다.
+          - 기존 558p 선택은 540p로 자동 전환합니다. 균형 프리셋을 그대로 쓰던 경우에는 새 그림자 설정도 적용합니다. 직접 조정한 설정과 다른 해상도는 유지합니다.
+          - **성능**은 같은 540p에서 효과와 확대 비용을 낮춥니다. **화질**은 720p 입력과 GSR2 NEXT를 유지합니다. 선택적 VRS를 켰을 때 720p 전체 화면 후처리에 적용되던 범위를 줄였습니다.
+          - 빌드 워터마크와 관련 메뉴를 없앴습니다. 가로형과 세로형 HUD의 폭과 높이를 약 25% 줄이고 메뉴 이름을 **프리셋**으로 바꿨습니다. 로그에 빌드 정보는 남습니다.
+
+          ### 성능과 호환성
+
+          - **Turnip 가속**은 Adreno 830에서 같은 계산 파이프라인의 중복 바인딩과 읽기 전용 데이터 복사를 줄입니다. 특정 셰이더에서 반복되는 크기 조회와 버퍼 주소 계산도 조건이 맞을 때 줄입니다. 로그에서 `[PRG-CS]`를 확인하세요. 문제가 생기면 세부 조정에서 Turnip 가속을 끄고 다시 실행하세요.
+          - **퀄컴 호환 모드**에서 0.31의 시스템 드라이버가 컴파일 중 종료된 셰이더 한 개에 대체 모듈과 컴파일 경로를 추가했습니다. 실험 단계입니다. 계속 종료되면 Turnip으로 돌아가세요.
+          - **GSR2 ×2**는 실제 FPS가 15.4일 때도 지연이 적으면 생성할 수 있습니다. 15 FPS 부근에서 속도와 지연을 함께 확인합니다. 저속 중단 뒤 일반 복귀에는 16 FPS 이상이 두 구간 이상, 최소 1.5초 동안 필요합니다. 장면 전환, 동작 정보 누락, 과부하 시 보호 동작을 유지합니다. 낮은 FPS에서 잔상과 입력 지연이 늘 수 있습니다.
+
+          ### 확인 방법
+
+          프리셋을 고르면 프레임 생성이 꺼지므로 이후에 **그래픽 → 프레임 생성**을 선택하세요. 먼저 끈 상태에서 같은 장소의 실제 **FPS**를 비교하고 GSR2 ×2를 켠 뒤 생성분을 포함한 **OUT**도 확인하세요. **데이터 → Google Drive로 로그 전송**은 직접 누를 때만 동작합니다.
+
+          ARM64 빌드, 합성 화면 보간, 계산 셰이더 변환과 보호 조건, Android 14 가상 기기에서 0.31 업데이트와 새 설치를 확인했습니다. Y700 실기에서 30 FPS 달성, 실제 화질과 기본 드라이버 충돌 해결은 아직 확인되지 않았습니다. 게임, 키와 Lossless.dll은 포함하지 않습니다.
+
+          ### English
+
+          Install over 0.31. Fresh installs and resets use **Original 540p**. A 960 × 540 scene is reconstructed to 720p with GSR2 NEXT and presented at 1080p with SGSR 1. The old 558p choice migrates to 540p. Other resolutions are retained. This release removes the build overlay, reduces the HUD footprint, protects 720p post-processing, improves Adreno 830 Turnip compute reuse and adds a targeted experimental stock Qualcomm compiler path. GSR2 ×2 can stay active at lower source rates while retaining pressure and timing checks. FPS measures game frames and OUT includes generated frames. Real-device performance, image quality and stock driver compatibility remain unverified.
+
+          [Build and licenses](https://github.com/Zbes/pragmata-native/blob/0.32/BUILDING.md) · [Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) · [PRAGMATA Native](https://github.com/huseyinzol07/pragmata-native) · [Elden Native](https://github.com/0xm3trix/elden-native)
+          NOTES
+          gh release create 0.32 delivery/pragmata-android-0.32.apk delivery/pragmata-android-0.32-source.tar.gz --target 96efe392005fb697ae3f9c27c4117b5c9d320fa4 --title 'PRAGMATA Android 0.32' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.32" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.32" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:d626feab08bffab87ff5911aa117c070fc9674543e7f60649a09209601dcc941","sha256:0194b0205b87bbe305ad6f63249a3f7e682a6b2e3a810704a2d5c3b9a65673b0"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.32 --jq .object.sha)" = '96efe392005fb697ae3f9c27c4117b5c9d320fa4'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.32
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.32.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.32-source.tar.gz" -o /tmp/public.tar.gz
+          echo 'd626feab08bffab87ff5911aa117c070fc9674543e7f60649a09209601dcc941  /tmp/public.apk' | sha256sum -c -
+          echo '0194b0205b87bbe305ad6f63249a3f7e682a6b2e3a810704a2d5c3b9a65673b0  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
