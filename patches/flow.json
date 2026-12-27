@@ -1,0 +1,180 @@
+{
+  "android/app/src/main/AndroidManifest.xml": [
+    [
+      "            android:launchMode=\"singleTask\"\n            android:exported=\"true\"",
+      "            android:launchMode=\"singleTop\"\n            android:exported=\"true\""
+    ],
+    [
+      "        <!-- Its own task (taskAffinity), whoever starts it: never stacked on Home's task, so the launcher's icon (which brings Home's task forward) cannot close the\n             game's screen while its process runs on, and Recents has the game's card; the card goes when the screen finishes (autoRemoveFromRecents), and the\n             screen's finish ends the process (GameActivity.endProcess). android/README.md, \"The game's task\" -->",
+      "        <!-- Keep the launcher and play surface on one task. Reopening the app brings its current top\n             activity forward. The game process is still separate so its native host can be torn down. -->"
+    ],
+    [
+      "            android:launchMode=\"singleTask\"\n            android:taskAffinity=\"${applicationId}.game\"\n            android:autoRemoveFromRecents=\"true\"",
+      "            android:launchMode=\"singleTop\""
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/GameReturn.java": [
+    [
+      "/**\n * The game's task and Home's (android/README.md, \"The game's task\"; docs/reference/threads.md, \"Two game instances\").\n * <p>\n * The game's screen (GameActivity, process :game) has a task affinity of its own (<application ID>.game, singleTask): whoever starts it (Home's Play, a\n * frontend through FrontendLaunch, this class) it is always the one root of its own task, never stacked on Home's task. So the launcher's icon, which brings\n * Home's task forward, no longer closes the game's screen; it only sends the game to the background (suspended, as any trip there). Here the last game started\n * is remembered, and a plain launcher start while the run's exit record (ExitWatch, last-exit.txt) says that very game runs, in a :game process that is alive,\n * brings its screen (its task) forward again: the game shows its Paused screen as after any return. Only the launcher's own intent does this (MAIN + LAUNCHER,\n * no extras): a shortcut, a frontend or an adb start that names what it wants is left alone.\n * <p>\n * While the game's screen shows, Home's task is left out of Recents ({@link #homeInRecents}), so Recents has one Banana Native card for the game, not two; Home\n * puts its card back each time it shows. The game's task leaves Recents when its screen finishes (autoRemoveFromRecents; GameActivity ends its process then).\n */",
+      "/** Shared launcher/game task, separate native host process. Only the current task is removed on Quit. */"
+    ],
+    [
+      "    private GameReturn() {}",
+      "    static final String TO_LAUNCHER = BuildConfig.APPLICATION_ID + \".RETURN_TO_LAUNCHER\";\n\n    private GameReturn() {}\n\n    static boolean returning(Intent i) {\n        return i != null && i.getBooleanExtra(TO_LAUNCHER, false);\n    }\n\n    static boolean plainStart(Intent i) {\n        return i != null && Intent.ACTION_MAIN.equals(i.getAction()) && i.hasCategory(Intent.CATEGORY_LAUNCHER)\n                && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0\n                && (i.getExtras() == null || i.getExtras().isEmpty());\n    }\n\n    static void launcher(Activity game) {\n        Intent home = new Intent(game, MainActivity.class)\n                .setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)\n                .putExtra(TO_LAUNCHER, true)\n                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);\n        game.startActivity(home);\n    }\n\n    // The host dies shortly after the surface finishes. Do not send a second\n    // game into that process while it still owns native state and the save lock.\n    static boolean canStart(Activity home) {\n        java.util.Map<String, String> record = ExitWatch.read(home);\n        if (!\"stopped\".equals(record.get(\"state\"))) return true;\n        int pid;\n        try { pid = Integer.parseInt(record.get(\"pid\")); }\n        catch (NumberFormatException ignored) { return true; }\n        if (pid <= 0 || !ExitWatch.alive(home, pid)) return true;\n        boolean ko = \"ko\".equals(home.getResources().getConfiguration().getLocales().get(0).getLanguage());\n        android.widget.Toast.makeText(home, ko ? \"게임을 종료하는 중입니다. 잠시 후 다시 실행하세요.\"\n                : \"The game is closing. Try again in a moment.\", android.widget.Toast.LENGTH_SHORT).show();\n        return false;\n    }\n\n    // finishAndRemoveTask on an activity that is not the root can leave Home.\n    // Address only this app task, even if a file picker or a frontend is open.\n    static void removeTask(Activity game) {\n        int taskId = game.getTaskId();\n        try {\n            ActivityManager am = game.getSystemService(ActivityManager.class);\n            if (am != null) for (ActivityManager.AppTask t : am.getAppTasks()) {\n                ActivityManager.RecentTaskInfo info = t.getTaskInfo();\n                if (info != null && info.taskId == taskId) {\n                    t.finishAndRemoveTask();\n                    return;\n                }\n            }\n        } catch (RuntimeException e) {\n            Log.w(TAG, \"Could not remove task \" + taskId, e);\n        }\n        if (game.isTaskRoot()) game.finishAndRemoveTask();\n        else game.finishAffinity();\n    }"
+    ],
+    [
+      "        if (launch == null || !Intent.ACTION_MAIN.equals(launch.getAction()) || !launch.hasCategory(Intent.CATEGORY_LAUNCHER)) return false;\n        if (launch.getExtras() != null && !launch.getExtras().isEmpty()) return false;",
+      "        if (!plainStart(launch)) return false;"
+    ],
+    [
+      "        Intent i = new Intent(home, GameActivity.class);",
+      "        Intent i = new Intent(home, GameActivity.class)\n                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_SINGLE_TOP);"
+    ],
+    [
+      "    /**\n     * Home's task in Recents (shown) or out of it: GameActivity.onResume leaves it out, MainActivity.onResume and a game screen that ends put it back. Home's task is\n     * the app's task whose root is MainActivity (getAppTasks lists the app's tasks for either process); the game's own task is never touched. Best effort: a task\n     * that went meanwhile, or a system that refuses, only leaves two cards, as before\n     */\n    static void homeInRecents(Context c, boolean shown) {",
+      "    /** Only restore an old excluded launcher card. The shared task must remain visible during play. */\n    static void homeInRecents(Context c, boolean shown) {\n        if (!shown) return;"
+    ],
+    [
+      "t.setExcludeFromRecents(!shown);",
+      "t.setExcludeFromRecents(false);"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/GameActivity.java": [
+    [
+      "    void end() {\n        ExitWatch.stopped();   // first, as before: the launcher never takes this end for an unexpected one\n        backToFrontend();\n        finishAndRemoveTask();   // the game's own task (taskAffinity <application ID>.game) leaves Recents with it\n        endProcess();   // now, not at onDestroy: Android may hold a finishing screen's destroy until the next one is idle\n    }\n\n    /** Stop (the in-game panel): as the player asked, the game ends with its screen */\n    void stop() {\n        Native.note(\"stopped by the user\");\n        end();\n    }",
+      "    private boolean ending;\n\n    void end() {\n        if (ending) return;\n        ending = true;\n        ExitWatch.stopped();\n        backToFrontend();\n        if (isTaskRoot()) finishAndRemoveTask();\n        else finish();\n        endProcess();\n    }\n\n    /** The player has confirmed leaving the game. Do not route an explicit\n     *  return through the frontend or a cold launcher shortcut. */\n    void stop(boolean quit) {\n        if (ending) return;\n        ending = true;\n        Native.note(quit ? \"quit app by the user\" : \"returned to launcher by the user\");\n        ExitWatch.stopped();\n        if (quit) GameReturn.removeTask(this);\n        else {\n            GameReturn.launcher(this);\n            finish();\n        }\n        endProcess();\n    }\n\n    void stop() { stop(false); }"
+    ],
+    [
+      "     * journaled by the host (plat_android.c) and recovered at the next start (SaveStore.recover). Home's card comes back to Recents (GameReturn.homeInRecents)\n     * for a frontend's game, whose end shows no Home to do it. Twice (end(), then its onDestroy) is harmless\n     */\n    private void endProcess() {\n        ExitWatch.stopped();   // once per process: the player's end, not one to tell as unexpected\n        GameReturn.homeInRecents(this, true);",
+      "     * journaled by the host (plat_android.c) and recovered at the next start (SaveStore.recover).\n     */\n    private static boolean exitScheduled;\n    private void endProcess() {\n        if (exitScheduled) return;\n        exitScheduled = true;\n        ExitWatch.stopped();"
+    ],
+    [
+      "        GameReturn.homeInRecents(this, false);   // one card in Recents while the game shows: the game's (Home puts its own back when it shows)\n",
+      ""
+    ],
+    [
+      "this activity (singleTask, the same :game process)",
+      "this activity (singleTop, the same :game process)"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/SidePanel.java": [
+    [
+      "General), and Stop. Picking",
+      "General), Launcher and Quit. Picking"
+    ],
+    [
+      "a yellow frame",
+      "a blue frame"
+    ],
+    [
+      "an action, Pause or Stop",
+      "an action, Pause, Launcher or Quit"
+    ],
+    [
+      "    private static final int MENU_TEXT = 0xFFE6E1E5, MENU_TEXT2 = 0xFFCAC4D0;   // Material 3's dark on-surface and on-surface-variant, as Eden's drawer\n    private static final int MENU_ACTIVE = 0x3DFFD54F;   // the section that shows: a faint banana pill (a controller's selection is the full one)",
+      "    private static final int MENU_TEXT = 0xFFF1F8FF, MENU_TEXT2 = 0xFFC0D4EA;\n    private static final int MENU_ACTIVE = 0xAF0B409C, MENU_HIGHLIGHT = 0xF41857BF;\n    private static final int RULE = 0x6286BDD9;\n    private static final android.content.res.ColorStateList CONTROL_TINT =\n            new android.content.res.ColorStateList(new int[][]{\n                    {-android.R.attr.state_enabled}, {android.R.attr.state_checked}, {}},\n                    new int[]{0x664F7192, 0xFF78CFFF, MENU_TEXT2});"
+    ],
+    [
+      "    private static final int FOCUS = 0xFFFFD54F;   // a controller's selection in the menu and the focus frame: a banana yellow, dark text on it\n    private static final int FRAME_RADIUS_DP = 14;   // the focus frame's corners, and the press highlight's of a row (rowRipple): one shape",
+      "    private static final int FOCUS = 0xFF91DBFF;\n    private static final int FRAME_RADIUS_DP = 2;"
+    ],
+    [
+      "scrim.setBackgroundColor(0x66000000);",
+      "scrim.setBackgroundColor(0x52000B1A);"
+    ],
+    [
+      "        final float rad = 24 * dp;   // the launcher's card corner: the drawer is a rounded card whose left side is off screen\n        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();\n        bg.setColor(0xF81C1C1F);",
+      "        final float rad = 2 * dp;\n        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(\n                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xEE04182D, 0xDB061121});\n        bg.setStroke(Math.max(1, Math.round(dp)), RULE);"
+    ],
+    [
+      "rule.setBackgroundColor(0x1FFFFFFF);",
+      "rule.setBackgroundColor(RULE);"
+    ],
+    [
+      "    /**\n     * The menu, laid out as Eden's drawer (a Material 3 navigation drawer): the game's name large at the top, the GPU driver and the title ID under it, then one\n     * line per row with its icon: Pause (Resume while the game is paused), the four sections and Stop. Rows 56 dp high (the panel's row height when that is more),\n     * text in the panel's text size\n     */",
+      "    /** The same cobalt selection and thin dividers as the launcher. */"
+    ],
+    [
+      "        String name = act.getIntent().getStringExtra(\"name\");\n        title.setText(name != null ? name : game());\n        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24 * ts);\n        title.setTextColor(MENU_TEXT);\n        title.setMaxLines(3);",
+      "        title.setText(label(\"옵션\", \"Options\"));\n        title.setTypeface(Typeface.create(\"sans-serif-medium\", Typeface.NORMAL));\n        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25 * ts);\n        title.setTextColor(MENU_TEXT);\n        title.setShadowLayer(6 * dp, 0, 0, 0xB92BAAFF);\n        title.setMaxLines(1);"
+    ],
+    [
+      "        sub.setText(Tx.s(R.string.game_menu_gpu_driver, drv == null ? Tx.s(R.string.game_menu_system_driver) : drv.label()) + \"\\n\" + game());\n        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14 * ts);",
+      "        sub.setText(Tx.s(R.string.game_menu_gpu_driver, drv == null ? Tx.s(R.string.game_menu_system_driver) : drv.label()));\n        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13 * ts);\n        sub.setMaxLines(2);\n        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);"
+    ],
+    [
+      "        menu.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));",
+      "        menu.addView(header, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));\n        menuDivider(dp);"
+    ],
+    [
+      "        menuRow(R.drawable.ic_exit, Tx.s(R.string.game_stop_the_game), -1, this::stopDialog);",
+      "        if (ga != null) {\n            menuDivider(dp);\n            menuRow(R.drawable.ic_back, label(\"런처\", \"Launcher\"), -1, () -> stopDialog(false));\n            menuRow(R.drawable.ic_exit, label(\"종료\", \"Quit\"), -1, () -> stopDialog(true));\n        }"
+    ],
+    [
+      "    /** One menu row: its icon and name on one line, a pill behind it (paintMenu), a ripple on a tap. Not focusable: menuStep moves. section: the section it shows, or -1 */",
+      "    private String label(String ko, String en) {\n        return \"ko\".equals(getResources().getConfiguration().getLocales().get(0).getLanguage()) ? ko : en;\n    }\n\n    private void menuDivider(float dp) {\n        View line = new View(act);\n        line.setBackgroundColor(RULE);\n        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.max(1, Math.round(dp)));\n        int x = Math.round(22 * dp), y = Math.round(6 * dp);\n        lp.setMargins(x, y, x, y);\n        menu.addView(line, lp);\n    }\n\n    /** One menu row. The menu manages its own focus for gamepad navigation. */"
+    ],
+    [
+      "pill.setCornerRadius(999 * dp);",
+      "pill.setCornerRadius(FRAME_RADIUS_DP * dp);"
+    ],
+    [
+      "mask.setCornerRadius(999 * dp);",
+      "mask.setCornerRadius(FRAME_RADIUS_DP * dp);"
+    ],
+    [
+      "Math.max(Math.round(56 * dp), PanelLook.rowPx",
+      "Math.max(Math.round(48 * dp), PanelLook.rowPx"
+    ],
+    [
+      "the banana pill; kept in sight",
+      "kept in sight"
+    ],
+    [
+      "    /** Each menu row's look: a controller's selection a banana pill with dark text and icon; the section that shows a faint banana pill with banana text; the rest plain */",
+      "    /** Bright selection for the controller, deeper blue while browsing a section. */"
+    ],
+    [
+      "            ((android.graphics.drawable.GradientDrawable) r.getTag()).setColor(sel ? FOCUS : shows ? MENU_ACTIVE : 0);\n            int fg = sel ? 0xFF000000 : shows ? FOCUS : 0;",
+      "            android.graphics.drawable.GradientDrawable bg = (android.graphics.drawable.GradientDrawable) r.getTag();\n            bg.setColor(sel ? MENU_HIGHLIGHT : shows ? MENU_ACTIVE : 0);\n            bg.setStroke(sel ? Math.max(1, Math.round(getResources().getDisplayMetrics().density)) : 0, FOCUS);\n            int fg = sel ? Color.WHITE : shows ? FOCUS : 0;"
+    ],
+    [
+      "    /** Stop (the menu's): asks first, the safe choice focused */\n    private void stopDialog() {\n        padDialog(new AlertDialog.Builder(act).setTitle(Tx.s(R.string.game_stop_the_game_2)).setMessage(Tx.s(R.string.game_the_game_ends_unsaved_progress))\n                .setPositiveButton(Tx.s(R.string.common_stop), (d, w) -> {\n                    if (act instanceof GameActivity) { ((GameActivity) act).stop(); return; }   // its screen and task go, and the process with them (GameActivity.endProcess)\n                    Native.note(\"stopped by the user\"); ExitWatch.stopped(); android.os.Process.killProcess(android.os.Process.myPid());\n                })\n                .setNegativeButton(Tx.s(R.string.game_keep_running), null).show());\n    }",
+      "    /** Both choices end the running game. The negative button starts focused. */\n    private void stopDialog(boolean quit) {\n        if (!(act instanceof GameActivity game)) return;\n        String question = quit ? label(\"앱을 종료할까요?\", \"Quit the app?\")\n                : label(\"게임을 끝내고 런처로 돌아갈까요?\", \"End the game and return to the launcher?\");\n        String action = quit ? label(\"종료\", \"Quit\") : label(\"런처로 돌아가기\", \"Return to launcher\");\n        AlertDialog d = new AlertDialog.Builder(act)\n                .setTitle(question)\n                .setMessage(label(\"저장하지 않은 진행 상황은 사라집니다.\", \"Unsaved progress will be lost.\"))\n                .setPositiveButton(action, (dialog, which) -> game.stop(quit))\n                .setNegativeButton(label(\"취소\", \"Cancel\"), null)\n                .show();\n        padDialog(d);\n        Button cancel = d.getButton(AlertDialog.BUTTON_NEGATIVE);\n        cancel.setTextColor(FOCUS);\n        cancel.setFocusableInTouchMode(true);\n        cancel.requestFocus();\n        d.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(MENU_TEXT);\n    }"
+    ],
+    [
+      "a yellow outline",
+      "a blue outline"
+    ],
+    [
+      "        d.setColor(adj ? 0x55FFD54F : 0x26FFD54F);\n        d.setStroke(Math.round((adj ? 4f : 2.5f) * dp), FOCUS);",
+      "        d.setColor(adj ? 0x660B56D4 : 0x33246BE0);\n        d.setStroke(Math.max(1, Math.round((adj ? 2f : 1f) * dp)), FOCUS);"
+    ],
+    [
+      "            if (v instanceof CompoundButton && !(v.getBackground() instanceof RowRipple)) {",
+      "            if (v instanceof CompoundButton && !(v.getBackground() instanceof RowRipple)) {\n            if (v instanceof CompoundButton b) b.setButtonTintList(CONTROL_TINT);"
+    ],
+    [
+      "        h.setTextSize(15);",
+      "        h.setTextSize(15);\n        h.setTextColor(FOCUS);"
+    ],
+    [
+      "        n.setTextColor(Color.LTGRAY);",
+      "        n.setTextColor(MENU_TEXT2);"
+    ]
+  ],
+  "dm/tools/tests/test_android_gametask.py": [
+    [
+      "\"\"\"The game's task (android/README.md, \"The game's task\"; docs/reference/threads.md, \"Two game instances\"): GameActivity has a task affinity of its own and leaves\nRecents when it finishes, its screen's finish ends the :game process, a screen for another game while one runs says \"stop it first\" (RunGuard, on the JVM with\nandroid/app/src/jvmtest's RunGuardJvmTest), and Stop goes through the activity's own end. The JVM part is skipped without a JDK.\"\"\"",
+      "\"\"\"Android shared launcher task, separate native host process and confirmed exit routes.\"\"\""
+    ],
+    [
+      "    def test_game_has_its_own_task(self):\n        act = re.search(r'<activity\\s[^>]*android:name=\"\\.GameActivity\"[^>]*>', MANIFEST.read_text())\n        self.assertIsNotNone(act)\n        a = act.group(0)\n        self.assertIn('android:launchMode=\"singleTask\"', a)\n        self.assertIn('android:process=\":game\"', a)\n        self.assertIn('android:taskAffinity=\"${applicationId}.game\"', a)   # never Home's task: the icon cannot close the game's screen\n        self.assertIn('android:autoRemoveFromRecents=\"true\"', a)   # no empty card left once the game ends\n        self.assertNotIn('excludeFromRecents', a)   # the game's card is the one Recents keeps",
+      "    def test_one_task_with_an_isolated_game_process(self):\n        manifest = MANIFEST.read_text(encoding='utf-8')\n        for name in ['MainActivity', 'GameActivity']:\n            act = re.search(r'<activity\\s[^>]*android:name=\"\\.' + name + r'\"[^>]*>', manifest)\n            self.assertIsNotNone(act)\n            a = act.group(0)\n            self.assertIn('android:launchMode=\"singleTop\"', a)\n            self.assertNotIn('android:taskAffinity=', a)\n            self.assertNotIn('autoRemoveFromRecents', a)\n            self.assertNotIn('excludeFromRecents', a)\n            if name == 'GameActivity':\n                self.assertIn('android:process=\":game\"', a)\n                self.assertIn('android:exported=\"false\"', a)"
+    ],
+    [
+      "        self.assertIn('GameReturn.homeInRecents(this, false)', g)\n        self.assertIn('GameReturn.homeInRecents(this, true)', (SRC / 'MainActivity.java').read_text(encoding='utf-8'))\n        # Stop ends the screen and its task first (a bare kill left an empty card in Recents that started the game again)\n        p = (SRC / 'SidePanel.java').read_text(encoding='utf-8')\n        self.assertIn('((GameActivity) act).stop()', p)",
+      "        self.assertNotIn('GameReturn.homeInRecents(this, false)', g)\n        self.assertIn('GameReturn.launcher(this)', g)\n        self.assertIn('GameReturn.removeTask(this)', g)\n        self.assertIn('if (exitScheduled) return;', g)\n        r = (SRC / 'GameReturn.java').read_text(encoding='utf-8')\n        self.assertIn('info.taskId == taskId', r)\n        self.assertIn('t.finishAndRemoveTask()', r)\n        self.assertIn('Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP', r)\n        self.assertIn('putExtra(TO_LAUNCHER, true)', r)\n        self.assertIn('Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY', r)\n        p = (SRC / 'SidePanel.java').read_text(encoding='utf-8')\n        self.assertIn('stopDialog(true)', p)\n        self.assertIn('stopDialog(false)', p)\n        self.assertIn('-> game.stop(quit)', p)\n        self.assertIn('cancel.requestFocus()', p)"
+    ]
+  ]
+}

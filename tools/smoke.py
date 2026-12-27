@@ -1,0 +1,125 @@
+"""Smoke-test a fresh Android 14 AVD. No game or storage permission required."""
+import re
+import struct
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PKG = "dev.pragmata.zbes"
+MAIN = PKG + "/dev.nxnative.android.MainActivity"
+DUMP = "/data/local/tmp/pragmata-smoke.xml"
+PICK = "게임 파일 선택"
+
+
+def adb(*args, timeout=15, binary=False):
+    p = subprocess.run(["adb", *args], capture_output=True, timeout=timeout, check=True)
+    return p.stdout if binary else p.stdout.decode("utf-8", "replace").strip()
+
+
+def sh(*args, timeout=15):
+    return adb("shell", *args, timeout=timeout)
+
+
+def start():
+    output = sh("am", "start", "-W", "-n", MAIN, timeout=45)
+    if "Status: ok" not in output:
+        raise RuntimeError(output)
+
+
+def screen(name, portrait=False):
+    png = adb("exec-out", "screencap", "-p", binary=True)
+    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+    w, h = struct.unpack(">II", png[16:24])
+    assert (h > w) == portrait, (name, w, h)
+    Path("/tmp", name + ".png").write_bytes(png)
+
+
+def wait(*labels, portrait=False):
+    last = ""
+    for _ in range(8):
+        time.sleep(0.4)
+        try:
+            result = sh("uiautomator", "dump", DUMP, timeout=10)
+            if "dumped to" not in result.lower():
+                last = result
+                continue
+            root = ET.fromstring(adb("exec-out", "cat", DUMP, binary=True))
+        except (ET.ParseError, subprocess.SubprocessError) as e:
+            last = str(e)
+            continue
+        points = {}
+        for n in root.iter("node"):
+            if n.get("package") != PKG:
+                continue
+            box = re.findall(r"-?\d+", n.get("bounds", ""))
+            if len(box) != 4:
+                continue
+            x, y, u, v = map(int, box)
+            if u <= x or v <= y:
+                continue
+            for key in ("text", "content-desc"):
+                value = n.get(key, "").strip()
+                if value:
+                    points[value] = ((x + u) // 2, (y + v) // 2)
+        rotation = root.get("rotation")
+        if all(label in points for label in labels) and rotation in (None, "0" if portrait else "1"):
+            return points
+        last = (rotation, list(points)[:55])
+    raise RuntimeError(f"Expected {labels}, last UI: {last}")
+
+
+def tap(ui, label):
+    x, y = ui[label]
+    sh("input", "tap", str(x), str(y))
+
+
+def check_picker():
+    for _ in range(15):
+        time.sleep(0.4)
+        windows = sh("dumpsys", "window")
+        activities = sh("dumpsys", "activity", "activities")
+        focus = next((s for s in windows.splitlines() if "mCurrentFocus=" in s), "")
+        if "/" not in focus:
+            focus = next((s for s in activities.splitlines()
+                          if "topResumedActivity=" in s or "mResumedActivity:" in s), "")
+        if "/" not in focus or PKG in focus:
+            continue
+        if "android.intent.action.OPEN_DOCUMENT" in activities or "documentsui" in focus.lower():
+            print("PASS: Android document picker opened", focus.strip())
+            return
+    raise RuntimeError("No focused document picker: " + focus)
+
+
+sh("wm", "dismiss-keyguard")
+sh("wm", "size", "1200x1920")
+sh("wm", "density", "280")
+sh("wm", "user-rotation", "lock", "1")
+install = adb("install", "-t", sys.argv[1], timeout=150)
+assert "Success" in install, install
+start()
+home = wait("720p", "30 FPS", "프레임 레이트", "출력 해상도", "그래픽", "언어", PICK)
+screen("home")
+print("PASS: fresh Korean launcher, 720p / 30 FPS")
+tap(home, "30 FPS")
+wait("40 FPS")
+sh("am", "force-stop", PKG)
+start()
+ui = wait("40 FPS", "720p")
+for a, b in zip((40, 45, 60, 20), (45, 60, 20, 30)):
+    tap(ui, f"{a} FPS")
+    ui = wait(f"{b} FPS", "언어")
+print("PASS: FPS persisted across restart and cycled back to 30")
+tap(ui, "언어")
+ui = wait("게임 언어", "런처 언어", "한국어", "그래픽")
+screen("lang")
+tap(ui, "그래픽")
+tap(wait("30 FPS", PICK), PICK)
+check_picker()
+sh("input", "keyevent", "KEYCODE_BACK")
+wait("그래픽", PICK)
+sh("wm", "user-rotation", "lock", "0")
+wait("그래픽", PICK, portrait=True)
+screen("portrait", portrait=True)
+print("PASS: language settings, picker return and portrait controls")

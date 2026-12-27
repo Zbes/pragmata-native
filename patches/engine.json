@@ -1,0 +1,32 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/PragmataGraphics.java": [
+    [
+      "    static boolean enabled(String app, String title) { return LAB.equals(app) && TITLE.equals(title); }",
+      "    static boolean enabled(String app, String title) {\n        return TITLE.equals(title) && (LAB.equals(app) || \"dev.pragmata.zbes\".equals(app));\n    }\n\n    // Compound preferences, resolved by apply() before both the Vulkan probe and game launch.\n    static Map<String, String> standaloneGraphics() {\n        return Map.of(OUTPUT_PROFILE, \"720p\", RE_PROFILE, \"1\", RENDER_SCALE, \"100\",\n                      ASTRA_DRS, \"0\", MODE, NEXT);\n    }"
+    ]
+  ],
+  "android/app/src/jvmtest/java/dev/nxnative/android/PragmataGraphicsJvmTest.java": [
+    [
+      "        expect(enabled(LAB, TITLE), true);",
+      "        expect(enabled(LAB, TITLE), true);\n        expect(enabled(\"dev.pragmata.zbes\", TITLE), true);\n        expect(enabled(\"dev.pragmata.zbes\", \"0400FC2022C9E000\"), false);\n        var standalone = new ArrayList<>(lines(defaults(false)));\n        standalone.add(GRAPHICS_SCALE + \"=0\");\n        standalone.add(\"DM_FPS_LIMIT=30\");\n        standalone.add(\"DM_LANG=ko\");\n        standalone.add(\"DM_LSFG=0\");\n        apply(standalone, standaloneGraphics());\n        expect(value(standalone, GRAPHICS_SCALE), \"2\");\n        expect(standalone.stream().filter(s -> s.startsWith(GRAPHICS_SCALE + \"=\")).count(), 1L);\n        expect(value(standalone, OPMODE), \"1\");\n        expect(value(standalone, OUTPUT_PROFILE), null);\n        expect(value(standalone, MODE), \"3\");\n        expect(value(standalone, GSR2_QUALITY), \"1\");\n        expect(value(standalone, GSR2_FUSED), \"1\");\n        expect(value(standalone, SHARP), \"0\");\n        expect(value(standalone, ASTRA_DRS), \"0\");\n        expect(value(standalone, FSR4_GRAPH), null);\n        expect(value(standalone, RENDER_SCALE), \"100\");\n        expect(value(standalone, RE_PROFILE), \"1\");\n        expect(value(standalone, \"DM_FPS_LIMIT\"), \"30\");\n        expect(value(standalone, \"DM_LANG\"), \"ko\");\n        expect(value(standalone, \"DM_LSFG\"), \"0\");"
+    ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/GameSettings.java": [
+    [
+      "        picture.add(pragmataChoice(a, g, prefs, \"🎚️\", R.string.prg_astra_drs,",
+      "        if (BuildConfig.NX_FSR4_NPU) picture.add(pragmataChoice(a, g, prefs, \"🎚️\", R.string.prg_astra_drs,"
+    ],
+    [
+      "        picture.add(pragmataAdvChoice(a, g, \"💎\", R.string.prg_astra_fsr4_sharp,",
+      "        if (BuildConfig.NX_FSR4_NPU) picture.add(pragmataAdvChoice(a, g, \"💎\", R.string.prg_astra_fsr4_sharp,"
+    ],
+    [
+      "        if (is720) {\n            // Existing saved levels",
+      "        if (is720 && !BuildConfig.NX_FSR4_NPU)\n            return new Ui.Setting(a, \"🖼️\", title, null).value(\"640 × 360\").note(Tx.s(R.string.prg_render_resolution_720_help));\n        if (is720) {\n            // Existing saved levels"
+    ],
+    [
+      "        String[] labels = hdUltra ? all : Arrays.copyOfRange(all, 4, all.length);",
+      "        String[] labels = hdUltra ? all : Arrays.copyOfRange(all, 4, BuildConfig.NX_FSR4_NPU ? all.length : 7);\n        if (!BuildConfig.NX_FSR4_NPU) vlevel = 0;"
+    ]
+  ]
+}

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prg_memory">텍스처 메모리와 발열</string>
+    <string name="prg_reconstruction">업스케일링</string>
+    <string name="prg_reconstruction_help">낮은 해상도에서 그린 3D 장면을 출력 해상도로 복원하는 방식을 선택합니다.</string>
+    <string name="prg_gsr2">Snapdragon GSR2</string>
+    <string name="prg_fsr4">FSR 4.1.1 NPU</string>
+    <string name="prg_fsr4_experimental">FSR 4.1.1 NPU (실험)</string>
+    <string name="prg_npu_power">NPU 전력 모드</string>
+    <string name="prg_npu_power_help">FSR을 초기화할 때 요청할 전력 모드를 선택합니다.</string>
+    <string name="prg_fsr4_graph">FSR 4 NPU 모델</string>
+    <string name="prg_fsr4_graph_help">Hexagon HTP v79 모델과 내부 해상도를 선택합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_fsr4_graphs">
+        <item>1080p 클래식 · P21 (기준)</item>
+        <item>1080p 터보 · P26 (NPU 처리 속도 향상)</item>
+        <item>720p 성능 · P26 (메모리 65MiB 절약)</item>
+    </string-array>
+    <string name="prg_fsr4_opt">FSR 4 NPU 최적화</string>
+    <string name="prg_fsr4_opt_help">캐시 동기화에 스레드 두 개를 사용하고 NPU 버스 속도를 높입니다. X0 임시 버퍼를 생략해 20MiB를 절약하고 동기화 명령을 묶어 처리합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_fsr4_opts">
+        <item>끄기 (기준)</item>
+        <item>표준 (병렬 캐시 동기화, 버스 최대 속도, X0 생략, 일괄 처리)</item>
+        <item>적극적 (표준 설정에 출력 캐시 동기화 생략 추가)</item>
+    </string-array>
+    <string name="prg_fsr4_async">FSR 4 비동기 처리</string>
+    <string name="prg_fsr4_async_help">보조 스레드에서 NPU 연산을 실행하고 결과를 기다리는 동안 GPU에 전달할 나머지 명령을 기록합니다.</string>
+    <string name="prg_gsr2_quality">GSR2 시간축 보정</string>
+    <string name="prg_gsr2_quality_help">프레임 간 안정성과 세부 묘사의 균형을 조절합니다.</string>
+    <string-array name="prg_gsr2_qualities">
+        <item>클래식 (기본)</item>
+        <item>세부 묘사 강화 (권장)</item>
+        <item>세부 묘사만 보정 · 움직임 설정 유지</item>
+        <item>안정성 우선</item>
+    </string-array>
+    <string name="prg_rcas_pre">GSR2 HDR 선명도 보호</string>
+    <string name="prg_rcas_pre_help">RCAS로 선명도를 높일 때 밝은 부분이 과도하게 강조되는 현상을 줄입니다.</string>
+    <string name="prg_gsr2_fallback_help">FSR 4를 사용할 수 없어 GSR2로 전환할 때 적용됩니다.</string>
+    <string name="prg_output_profile">출력 해상도</string>
+    <string name="prg_output_profile_help">게임 화면과 HUD의 출력 해상도를 선택합니다. 3D 장면은 더 낮은 해상도에서 그린 뒤 확대합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_output_profiles">
+        <item>864p · 1536 × 864</item>
+        <item>720p · 1280 × 720</item>
+    </string-array>
+    <string name="prg_render_resolution">3D 렌더링 해상도</string>
+    <string name="prg_render_resolution_help">864p로 출력할 때 3D 장면을 그리는 해상도를 설정합니다. 720p 출력의 기본 내부 해상도는 640 × 360입니다.</string>
+    <string-array name="prg_render_resolutions">
+        <item>화질 · 768 × 432 (100%)</item>
+        <item>균형 · 704 × 396 (92%)</item>
+        <item>성능 · 640 × 360 (83%)</item>
+    </string-array>
+    <string name="prg_render_resolution_720_help">3D 장면을 640 × 360으로 그린 뒤 1280 × 720으로 확대합니다. HUD는 720p로 표시됩니다.</string>
+    <string-array name="prg_render_resolutions_720">
+        <item>최소 · 320 × 180</item>
+        <item>최경량 · 352 × 198</item>
+        <item>경량 · 384 × 216</item>
+        <item>터보 · 448 × 252</item>
+        <item>프레임 우선 · 512 × 288</item>
+        <item>부드러움 우선 · 576 × 324</item>
+        <item>성능 · 640 × 360 (기본)</item>
+        <item>균형 · 704 × 396</item>
+        <item>화질 · 768 × 432</item>
+    </string-array>
+    <string name="prg_render_resolution_864_help">3D 장면을 그리는 내부 해상도를 선택합니다. 화면과 HUD는 864p로 출력됩니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_render_resolutions_864">
+        <item>경량 · 384 × 216</item>
+        <item>터보 · 448 × 252</item>
+        <item>프레임 우선 · 512 × 288</item>
+        <item>부드러움 우선 · 576 × 324</item>
+        <item>성능 · 640 × 360 (83%)</item>
+        <item>균형 · 704 × 396 (92%)</item>
+        <item>표준 · 768 × 432 (100%)</item>
+        <item>높음 · 832 × 468 (+17%)</item>
+        <item>매우 높음 · 960 × 540 (+56%)</item>
+    </string-array>
+    <string name="prg_astra_drs">동적 해상도</string>
+    <string name="prg_astra_drs_help">부하에 따라 내부 해상도를 단계적으로 낮춥니다. FSR 4 P26-720 또는 P26-1080 모델이 필요합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_astra_drs_modes">
+        <item>끄기 (해상도 고정)</item>
+        <item>균형 (최소 가로 576 또는 512픽셀)</item>
+        <item>전투 · 프레임 우선 (최소 448 × 252)</item>
+    </string-array>
+    <string name="prg_astra_vision_mip">텍스처 세부 묘사</string>
+    <string name="prg_astra_vision_mip_help">반복되는 재질에 삼선형 필터를 사용할 때 더 선명한 밉맵을 선택합니다. GSR2와 FSR 4 모두 지원하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_astra_vision_mip_modes">
+        <item>끄기 (기본)</item>
+        <item>켜기 (LOD 보정 −0.5)</item>
+    </string-array>
+    <string name="prg_astra_fsr4_sharp">FSR 4 선명도 (RCAS)</string>
+    <string name="prg_astra_fsr4_sharp_help">P26-720 및 P26-1080 모델의 출력 단계에서 HDR 밝기를 보존하며 선명도를 높입니다. 별도 연산 단계를 추가하지 않습니다.</string>
+    <string-array name="prg_astra_fsr4_sharps">
+        <item>끄기 (0)</item>
+        <item>약하게 (15)</item>
+        <item>균형 (25, 기본)</item>
+        <item>선명하게 (40)</item>
+        <item>강하게 (60)</item>
+    </string-array>
+    <string name="prg_re_profile">RE Engine 그래픽 설정</string>
+    <string name="prg_re_profile_help">최적화 모드는 메시 처리와 주변광 차폐, 그림자 세부 묘사를 조절합니다. 성능 모드는 추가로 메시 세부 묘사를 0.65배로 낮추고 768p 그림자를 사용합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string-array name="prg_re_profiles">
+        <item>원본</item>
+        <item>최적화 · 메시와 주변광 차폐, 그림자 조절</item>
+        <item>성능 · 모바일용 메시와 768p 그림자</item>
+    </string-array>
+    <string name="prg_presentation">화면 확대 필터</string>
+    <string name="prg_presentation_help">완성된 화면을 기기 디스플레이 크기에 맞출 때 사용할 필터를 선택합니다.</string>
+    <string name="prg_graphics_restart">게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_margin">최근 텍스처 유지</string>
+    <string name="prg_margin_help">텍스처 메모리가 부족하면 오래전에 사용한 텍스처부터 정리합니다.</string>
+    <string name="prg_return">빈 텍스처 메모리 반환</string>
+    <string name="prg_return_help">메모리가 부족해지면 비어 있는 텍스처 메모리 블록을 반환합니다.</string>
+    <string name="prg_window">최근 텍스처 유지 기간 (프레임)</string>
+    <string name="prg_window_help">최근에 사용한 텍스처를 우선 보존하는 기간입니다. 0으로 설정하면 우선순위를 적용하지 않습니다.</string>
+    <string name="prg_cooldown">메모리 정리 간격 (프레임)</string>
+    <string name="prg_cooldown_help">메모리에 여유가 있을 때 정리 작업 사이에 기다릴 최소 시간입니다. 0으로 설정하면 기다리지 않습니다.</string>
+    <string name="prg_feedback">메모리 풀 사용 기록 초기화 간격 (프레임)</string>
+    <string name="prg_feedback_help">텍스처 메모리 풀의 사용 기록을 지우는 간격입니다.</string>
+    <string name="prg_pin">발열에 따른 CPU 코어 배정</string>
+    <string name="prg_pin_help">Android에서 발열을 감지하면 일부 스레드에 배정하는 CPU 코어를 조절합니다.</string>
+    <string name="prg_spin">발열 시 연산 대기 최적화</string>
+    <string name="prg_spin_help">Android에서 발열을 감지하면 명령을 기록하는 동안 CPU가 반복해서 상태를 확인하는 횟수를 줄입니다.</string>
+    <string name="prg_advanced_game">이 게임의 고급 설정</string>
+    <string name="prg_advanced_global">공통 고급 설정</string>
+    <string name="prg_source_used">현재 %1$s의 값을 사용합니다.</string>
+    <string name="prg_source_replaced">이 값이 %1$s보다 우선합니다.</string>
+    <string name="prg_external_value">설정값 %1$s</string>
+    <string name="prg_automatic">자동 (%1$s)</string>
+    <string name="prg_presentation_value">%1$s 요청 · %2$s</string>
+    <string name="prg_restart_other">업스케일링, NPU 전력, GSR2 보정, 화면 크기 조절, 메모리와 발열 관련 설정은 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_backend_last">최근 로그에서 확인한 업스케일러</string>
+    <string name="prg_backend_in_game">이번 실행에 적용된 업스케일러 · %1$s</string>
+    <string name="prg_backend_unknown">최근 로그에서 확인되지 않음</string>
+    <string name="prg_fallback">%1$s로 대체</string>
+    <string name="prg_fallback_copy">단순 복사 방식으로 대체</string>
+    <string name="prg_bilinear">바이리니어</string>
+    <string name="prg_nearest">최근접 이웃</string>
+    <string-array name="prg_power_modes">
+        <item>절전</item>
+        <item>균형 (권장)</item>
+        <item>터보</item>
+        <item>순간 최대 성능</item>
+    </string-array>
+    <string name="prg_renderer_experiments">실험적 렌더링 설정</string>
+    <string name="prg_gw_overlap">GPU 텍스처 쓰기 범위 색인</string>
+    <string name="prg_gw_overlap_help">GPU 쓰기가 끝난 영역과 겹칠 수 없는 주소 범위는 확인하지 않습니다. 정렬 결과 캐시가 필요합니다.</string>
+    <string name="prg_ds_store">읽기 전용 깊이·스텐실 저장 생략</string>
+    <string name="prg_ds_store_help">동적 렌더링에서 해당 버퍼를 읽기 전용으로 사용한 것이 확실할 때만 저장을 건너뜁니다.</string>
+    <string name="prg_stencil_uint">스텐실을 부호 없는 정수로 읽기</string>
+    <string name="prg_stencil_uint_help">텍스처 뷰에서 스텐실을 선택하면 부호 없는 정수로 읽습니다.</string>
+    <string name="prg_memu_gather">간접 메시 인수 수집</string>
+    <string name="prg_memu_gather_help">메시 에뮬레이션이 지원하는 정렬된 간접 인수의 복사를 생략합니다.</string>
+    <string name="prg_custom_values">사용자 지정 환경 설정</string>
+    <string name="prg_memu_arena_fit">크기가 맞는 메시 버퍼 재사용</string>
+    <string name="prg_memu_arena_fit_help">최근 메시 작업을 수용할 수 있는 크기의 유휴 버퍼를 먼저 사용합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_gsr2_hdr_history">GSR2 선형 HDR 처리</string>
+    <string name="prg_gsr2_hdr_history_help">현재 프레임과 이전 프레임의 밝은 부분을 선형 색 공간에서 합성합니다. 시간축 보정을 켠 뒤 게임을 다시 시작하세요.</string>
+    <string name="prg_gsr2_hcr_edges">GSR2 이전 프레임 필터 최적화</string>
+    <string name="prg_gsr2_hcr_edges_help">물체가 움직일 때 필터와 보정 범위는 유지하면서 이전 프레임을 참조하는 횟수를 줄입니다. 시간축 보정을 켠 뒤 게임을 다시 시작하세요.</string>
+    <string name="prg_memu_arena_policy">메시 버퍼 크기 자동 조절</string>
+    <string name="prg_memu_arena_policy_help">버퍼를 1.5배씩 늘리고 메모리가 부족할 때만 단계적으로 줄여 재할당 횟수를 줄입니다.</string>
+    <string name="prg_memu_slim_primid">PrimitiveId를 사용하지 않는 메시 색인</string>
+    <string name="prg_memu_slim_primid_help">불필요한 출력값을 제거해 지원되는 렌더링 단계에서 삼각형을 하나씩 펼치지 않고 인덱스로 그립니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_memu_interleaved_v4">메시 정점 셰이더 벡터화</string>
+    <string name="prg_memu_interleaved_v4_help">인덱스가 없는 메시의 정점 셰이더에서 128비트 단위로 데이터를 읽고 곱셈으로 나눗셈을 처리합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_memu_cs_vec4">메시 연산 결과 벡터화</string>
+    <string name="prg_memu_cs_vec4_help">정렬된 vec4 결과를 네 번에 나눠 쓰는 대신 128비트 단위로 한 번에 기록합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_spv_hoist_img_size">이미지 크기 조회 최적화</string>
+    <string name="prg_spv_hoist_img_size_help">루프 안에서 바뀌지 않는 이미지 크기를 셰이더 시작 시 한 번만 확인합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_spv_pq_guard_split">작업 큐의 반복 횟수 제한 분리</string>
+    <string name="prg_spv_pq_guard_split_help">중첩 루프별로 최대 4096회 제한을 따로 적용해 내부 루프가 너무 일찍 끝나 작업이 멈추는 문제를 줄입니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_spv_pq_idle_cap">유휴 작업 큐 대기 횟수 제한</string>
+    <string name="prg_spv_pq_idle_cap_help">지정한 횟수만큼 연속으로 작업이 없으면 대기를 중단합니다. 작업 중에는 4096회 제한을 유지합니다. 처음에는 512회를 권장합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_exec_slots">명령 버퍼 슬롯 수</string>
+    <string name="prg_exec_slots_help">GPU가 작업을 끝낼 때까지 기다리지 않고 제출할 수 있는 작업 수입니다. 최대 16개까지 지원하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_exec_slots_default">8 (기본)</string>
+    <string name="prg_exec_slots_16">16 (확장)</string>
+    <string name="prg_tex_table_runs">연속된 텍스처 디스크립터 갱신 통합</string>
+    <string name="prg_tex_table_runs_help">인접한 슬롯의 변경 사항을 묶어서 기록합니다. 쓰기 순서와 동기화를 유지하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_tex_bands_small">작은 텍스처 부분 업로드</string>
+    <string name="prg_tex_bands_small_help">128KiB 이상 텍스처에서 변경된 영역만 전송합니다. DM_VK_BANDS=1이 필요하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_tex_pool_lifetime">텍스처 풀 해제 시 참조 보호</string>
+    <string name="prg_tex_pool_lifetime_help">메모리 풀을 해제할 때 업로드와 렌더링에 사용 중인 텍스처의 참조를 유지합니다. 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_bindless_desc_buf">GPU 동기화 디스크립터 버퍼</string>
+    <string name="prg_bindless_desc_buf_help">VK_EXT_descriptor_buffer로 바인드리스 디스크립터를 갱신합니다. 세대별 디스크립터 세트와 함께 사용할 수 없습니다. 별도 PSO 캐시를 사용하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_pool_set_generations">세대별 디스크립터 세트</string>
+    <string name="prg_pool_set_generations_help">두 세트의 디스크립터를 교대로 사용해 GPU 큐 전체를 기다리는 일을 줄입니다. 공통 디스크립터 버퍼를 자동으로 끄며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_vrs">선택적 가변 셰이딩 (2×1)</string>
+    <string name="prg_vrs_help">조명과 후처리, 블룸, 화면 공간 반사에 2×1 셰이딩을 적용합니다. G 버퍼와 그림자, 모션 벡터, HUD는 1×1을 유지합니다. 별도 PSO 캐시를 사용하며 게임을 다시 시작하면 적용됩니다.</string>
+    <string name="prg_gsr2_clean_hdr">GSR2 HDR 노이즈 보정</string>
+    <string name="prg_gsr2_clean_hdr_help">HDR 광원은 유지하면서 화면이 움직일 때 밝은 점이 반짝이거나 가려졌던 부분에 잔상이 남는 현상을 줄입니다. GSR2에서 즉시 적용됩니다.</string>
+    <string name="prg_gsr2_fused">GSR2 연산 통합</string>
+    <string name="prg_gsr2_fused_help">역톤 매핑과 색 변환, 알파 보간을 확대 단계에서 함께 처리해 RCAS 연산과 GPU 동기화 한 번을 생략합니다. 켜면 선명도가 0으로 설정됩니다. GSR2에서 즉시 적용됩니다.</string>
+    <string name="prg_memu_wave64">Wave64 메시 묶음 처리</string>
+    <string name="prg_memu_wave64_help">64개 레인 전체를 지원하는 GPU에서 메시 두 묶음을 함께 처리합니다. 동기화가 보장되지 않으면 Wave32로 돌아갑니다. 게임을 다시 시작하면 적용됩니다.</string>
+</resources>

@@ -1,0 +1,48 @@
+{
+  "android/app/src/main/java/dev/nxnative/android/MainActivity.java": [
+    [
+      "    private final List<Game> games = new ArrayList<>();",
+      "    private final List<Game> games = new ArrayList<>();\n    private PragmaHome standalone;\n    int homeCategory;\n    void chooseDriver() { GpuDriver.dialog(this, PICK_DRIVER); }\n    void exportRun() { shareLog(PragmaProfile.ID); }\n    void checkHome(Game g, TextView status, Ui.Action play, LinearLayout info) {\n        check(g, status, play, info);\n    }\n\n    private Game primaryGame() {\n        for (Game g : games) if (PragmaProfile.ID.equalsIgnoreCase(g.titleId)) return g;\n        return null;\n    }\n    private void coldStart() {\n        Game g = primaryGame();\n        if (g == null || !PragmaHome.allowQuick(this) || Ondevice.showing() || Ondevice.busy(this)) return;\n        // A missing file, stale prep or incomplete shader build must leave the picker reachable.\n        PragmaHome screen = standalone;\n        new Thread(() -> {\n            if (!Game.ready(g)) return;\n            runOnUiThread(() -> {\n                if (screen == standalone && resumed && !isFinishing() && !isDestroyed()\n                        && onHome() && PragmaHome.quick(this) && !Ondevice.showing() && !Ondevice.busy(this))\n                    launch(g);\n            });\n        }, \"prg-auto\").start();\n    }"
+    ],
+    [
+      "        super.onCreate(saved);",
+      "        super.onCreate(saved);\n        PragmaHome.setup(this);\n        homeCategory = saved == null ? 0 : saved.getInt(\"prg_category\", 0);"
+    ],
+    [
+      "        out.putBoolean(\"settings\", settingsPage);",
+      "        out.putBoolean(\"settings\", settingsPage);\n        out.putInt(\"prg_category\",homeCategory);"
+    ],
+    [
+      "        if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); GameReturn.back(this, getIntent()); }   // start() reads no_pause from getIntent() too; GameReturn: Home made anew by the app's icon while a game runs",
+      "        if (saved == null) {\n            setIntent(gated(getIntent()));\n            fromIntent(getIntent());\n            if (GameReturn.returning(getIntent())) PragmaHome.returned(this);\n            else if (!GameReturn.back(this, getIntent()) && GameReturn.plainStart(getIntent()))\n                frame.post(this::coldStart);\n        }"
+    ],
+    [
+      "        super.onNewIntent(i);",
+      "        super.onNewIntent(i);\n        if (GameReturn.returning(i)) {\n            setIntent(i);\n            PragmaHome.returned(this);\n            page(false);\n            refresh();\n            return;\n        }"
+    ],
+    [
+      "    private void start(Game g) {",
+      "    private void start(Game g) {\n        if (!GameReturn.canStart(this)) return;\n        PragmaHome.starting(this);"
+    ],
+    [
+      "    @Override public boolean dispatchKeyEvent(KeyEvent e) {",
+      "    @Override public boolean dispatchKeyEvent(KeyEvent e) {\n        if (standalone != null && onHome() && standalone.keys(e)) return true;"
+    ],
+    [
+      "        while (frame.getChildCount() > 1) frame.removeViewAt(1);",
+      "        while (frame.getChildCount() > 1) frame.removeViewAt(1);\n        standalone = null;\n        bananas.setVisibility(View.GONE);\n        frame.setBackgroundColor(0xff061523);\n        if (onHome() && !advancedOpen) {\n            hint = null; overlayRow = null; accessCard = null; selectedTile = null;\n            Ondevice.closeSheet();\n            gameBox = new LinearLayout(this);\n            gameBox.setOrientation(LinearLayout.VERTICAL);\n            frame.addView(PragmaHome.background(this), new FrameLayout.LayoutParams(-1,-1));\n            frame.addView(gameBox, new FrameLayout.LayoutParams(-1,-1));\n            Ondevice.attach(this);\n            refresh();\n            return;\n        }"
+    ],
+    [
+      "        bananas.setRunning(true);",
+      "        bananas.setRunning(false);\n        if (standalone != null) standalone.refreshValues();"
+    ],
+    [
+      "        if (gameBox == null) return;\n        if (BuildConfig.DEBUG && Prefs.demoGames(this)) { refreshDemo(); return; }",
+      "        if (gameBox == null) return;\n        if (onHome() && !advancedOpen) {\n            gameBox.removeAllViews();\n            workTiles.clear();\n            standalone = new PragmaHome(this, primaryGame(), homeCategory);\n            gameBox.addView(standalone, new LinearLayout.LayoutParams(-1, -1));\n            return;\n        }\n        if (BuildConfig.DEBUG && Prefs.demoGames(this)) { refreshDemo(); return; }"
+    ],
+    [
+      "                if (info.getParent() == null) return;",
+      "                if (info.getParent() == null || (standalone != null && !standalone.owns(play))) return;"
+    ]
+  ]
+}

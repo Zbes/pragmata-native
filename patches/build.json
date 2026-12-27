@@ -1,0 +1,16 @@
+{
+  "android/app/build.gradle": [
+    [
+      "buildConfigField 'boolean', 'NX_PLAY', \"${nxPlay || nxLive}\"",
+      "buildConfigField 'boolean', 'NX_PLAY', 'true'    // Normal saves and production launch behaviour in this standalone app"
+    ],
+    [
+      "res.srcDirs += nxPlay || nxLive ? 'src/variant-play/res' : 'src/variant-test/res'",
+      "res.srcDirs += 'src/variant-play/res'"
+    ],
+    [
+      "debuggable !nxLive       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable\n            signingConfig nxLive ? signingConfigs.live : signingConfigs.debug",
+      "debuggable false\n            signingConfig = null    // Release signer operates outside the build runner"
+    ]
+  ]
+}
