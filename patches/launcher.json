@@ -267,5 +267,11 @@
       "                boolean drop = same.contains(i) || replace != null && replace.contains(x.gameDir);",
       "                // A single active slot per title. Replace only the reference, never files or saves.\n                boolean drop = same.contains(i) || replace != null && replace.contains(x.gameDir)\n                        || PragmaProfile.ID.equalsIgnoreCase(g.titleId) && g.titleId.equalsIgnoreCase(x.titleId);"
     ]
+  ],
+  "android/app/src/main/java/dev/nxnative/android/HomeLayout.java": [
+    [
+      "        it.setForeground(a.ring(18, true));\n",
+      ""
+    ]
   ]
 }
