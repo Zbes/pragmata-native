@@ -62,7 +62,9 @@ def wait(*labels, portrait=False):
             for key in ("text", "content-desc"):
                 value = n.get(key, "").strip()
                 if value:
-                    points[value] = ((x + u) // 2, (y + v) // 2)
+                    # The last column mirrors the active setting as a read-only heading.
+                    # Keep the earlier control in the center column.
+                    points.setdefault(value, ((x + u) // 2, (y + v) // 2))
         rotation = root.get("rotation")
         if all(label in points for label in labels) and rotation in (None, "0" if portrait else "1"):
             return points
@@ -138,14 +140,14 @@ for a, b in zip((40, 45, 60, 20), (45, 60, 20, 30)):
 print("PASS: FPS persisted across restart and cycled back to 30")
 tap(ui, "8 Elite 프리셋")
 ui = wait("성능", "558p → 1080p", "30 FPS", "세부 조정")
-tap(ui, "8 Elite 프리셋")
+tap(ui, "성능")
 ui = wait("균형", "558p → 1080p")
 screen("elite")
-tap(ui, "8 Elite 프리셋")
+tap(ui, "균형")
 ui = wait("화질", "720p → 1080p")
-tap(ui, "8 Elite 프리셋")
+tap(ui, "화질")
 ui = wait("저부하", "360p → 1080p")
-tap(ui, "8 Elite 프리셋")
+tap(ui, "저부하")
 ui = wait("성능", "558p → 1080p")
 tap(ui, "세부 조정")
 ui = wait("그림자 해상도", "512 px", "32")
