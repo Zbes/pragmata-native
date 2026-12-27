@@ -1,0 +1,82 @@
+name: PRAGMATA Android
+on:
+  push:
+    branches: [ci-pragmata-0.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: KintsugiVK/pragmata-android-lab
+          ref: 9cdb99244787d919b218b8ffdb1dc5939e2636f7
+          path: runtime
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.14'
+      - name: Configure Android SDK and packer
+        shell: bash
+        run: |
+          set -eu
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          python -m pip install fonttools lz4 'capstone>=5,<6' zbic
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdk" --licenses > /dev/null
+          "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' > /dev/null
+          sudo apt-get update -qq && sudo apt-get -y -qq install zsh ninja-build spirv-tools glslc gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user > /dev/null
+          if ! dotnet --list-sdks | grep -q '^10\.'; then
+            curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet.sh"
+            bash "$RUNNER_TEMP/dotnet.sh" --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet"
+            echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+          fi
+      - name: Apply changes to pinned source
+        run: python tools/apply.py
+      - name: Verify Vulkan descriptor fills on host and ARM64
+        run: python tools/check_c2.py runtime
+      - name: Test the actual game profile, launch tasks and Korean game settings
+        working-directory: runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest -v dm.tools.tests.test_android_gametask
+          mkdir -p /tmp/pg-test
+          javac -encoding UTF-8 -d /tmp/pg-test android/app/src/main/java/dev/nxnative/android/{PragmataGraphics,DlssTune,Words,BatteryTelemetry,GameLanguage}.java android/app/src/jvmtest/java/dev/nxnative/android/{PragmataGraphicsJvmTest,GameLanguageJvmTest}.java
+          java -ea -cp /tmp/pg-test dev.nxnative.android.PragmataGraphicsJvmTest
+          java -ea -cp /tmp/pg-test dev.nxnative.android.GameLanguageJvmTest 'ko en-US' '- ko-KR' | tee /tmp/ko
+          test "$(grep -c '^DM_LANG=ko' /tmp/ko)" = 2
+          echo 'PASS: profile binding, 720p output, launcher lifecycle and DM_LANG=ko'
+      - name: Build ARM64 runtime and native packer
+        if: ${{ !cancelled() }}
+        run: bash tools/build.sh
+      - name: Inspect APK and prepare a signature request
+        run: |
+          set -eu
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/zipalign" -c -P 16 4 out/port.bin
+          python - <<'PY'
+          import hashlib,zipfile
+          with zipfile.ZipFile('out/port.bin') as z:
+              assert not any(n.endswith(('.nup','.nsp','.keys','.pfx','.p12','.jks','.pem')) for n in z.namelist())
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+              d=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex'))
+              for s in ['게임 파일 선택','PRAGMATA','게임 시작','GSR2 NEXT','런처 언어','출력 해상도','dev.pragmata.zbes','바로 실행','앱을 종료할까요?']:
+                  assert s.encode() in d,s
+          print('PASS: supplied WebP identical, launcher and side menu present')
+          PY
+          sha256sum out/port.bin
+          javac -cp "$bt/lib/apksigner.jar" -d /tmp/offline ci/OfflineApk.java
+          java -cp "$bt/lib/apksigner.jar:/tmp/offline" OfflineApk ci/port.pem out/port.bin /tmp/request.apk
+      - uses: actions/cache/save@v4
+        with:
+          path: out
+          key: prg-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
