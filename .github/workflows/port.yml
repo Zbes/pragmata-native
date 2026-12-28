@@ -1,119 +1,167 @@
-name: PRAGMATA Android
+name: Verify PRAGMATA Android 0.40
 on:
   push:
     branches: [ci-pragmata-0.40]
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  host:
+  apk:
     if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/cache/restore@v4
         with:
-          repository: KintsugiVK/pragmata-android-lab
-          ref: 9cdb99244787d919b218b8ffdb1dc5939e2636f7
-          path: runtime
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.14'
-      - name: Configure Android SDK and packer
-        shell: bash
-        run: |
-          set -eu
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          python -m pip install fonttools lz4 'capstone>=5,<6' zbic
-          sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          (yes || true) | "$sdk" --licenses > /dev/null
-          "$sdk" --install 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0' > /dev/null
-          sudo apt-get update -qq && sudo apt-get -y -qq install zsh ninja-build spirv-tools glslc mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user > /dev/null
-          if ! dotnet --list-sdks | grep -q '^10\.'; then
-            curl -fsSL --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet.sh"
-            bash "$RUNNER_TEMP/dotnet.sh" --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet"
-            echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
-          fi
-      - name: Apply changes to pinned source
-        run: python tools/apply.py
-      - name: Verify source dimensions, table guards and driver choices
-        run: |
-          set -eu
-          gcc -std=c11 -I runtime tools/test_profiles.c -lm -o /tmp/prg-host
-          /tmp/prg-host
-          aarch64-linux-gnu-gcc -std=c11 -static -I runtime tools/test_profiles.c -lm -o /tmp/prg-arm
-          qemu-aarch64 /tmp/prg-arm
-          python3 tools/check_drivers.py runtime
-          python3 tools/check_vrs.py runtime
-          python3 tools/check_qshader.py runtime
-          python3 tools/check_qstage.py runtime
-          python3 tools/check_prewarm.py runtime
-          python3 tools/check_save.py runtime
-          python3 tools/check_trace.py runtime
-          python3 tools/check_qmodule.py runtime
-          python3 tools/check_update.py runtime
-          python3 tools/check_softmap.py runtime
-          python3 tools/check_gmem.py runtime
-          python3 tools/check_retry.py runtime
-          python3 tools/check_fault.py runtime
-          python3 tools/check_life.py runtime
-          python3 tools/check_protect.py runtime
-          python3 tools/check_stream.py runtime
-          python3 tools/check_boundary.py runtime
-          python3 tools/check_depth.py runtime
-          python3 tools/check_depth_sync.py runtime
-          bash tools/qopt/test.sh
-          bash tools/qopt/sources.sh
-          python3 tools/check_prg32.py runtime
-          bash tools/check_fg.sh
-          for t in dsplanes poolslot rp_area; do
-            src=runtime/dm/host/tests/t_android_$t.c
-            gcc -std=gnu11 "$src" -lm -o /tmp/check-$t
-            /tmp/check-$t
-            aarch64-linux-gnu-gcc -std=gnu11 -static "$src" -lm -o /tmp/check-arm-$t
-            qemu-aarch64 /tmp/check-arm-$t
-          done
-      - name: Verify Vulkan descriptor fills on host and ARM64
-        run: python tools/check_c2.py runtime
-      - name: Test the actual game profile, launch tasks and Korean game settings
-        working-directory: runtime
-        shell: bash
+          key: prg-c0b6230f511d32d7dc46fc5c8984161459814610-52236945802-1
+          path: out
+          fail-on-cache-miss: true
+      - name: Verify offline signed app identity and Android SDK version
         run: |
           set -euo pipefail
-          python -m unittest -v dm.tools.tests.test_android_gametask dm.tools.tests.test_android_preparetext dm.tools.tests.test_android_driverzip dm.tools.tests.test_android_signer
-          mkdir -p /tmp/pg-test
-          javac -encoding UTF-8 -d /tmp/pg-test android/app/src/main/java/dev/nxnative/android/{PragmataGraphics,DlssTune,Words,BatteryTelemetry,GameLanguage}.java android/app/src/jvmtest/java/dev/nxnative/android/{PragmataGraphicsJvmTest,GameLanguageJvmTest}.java
-          java -ea -cp /tmp/pg-test dev.nxnative.android.PragmataGraphicsJvmTest
-          java -ea -cp /tmp/pg-test dev.nxnative.android.GameLanguageJvmTest 'ko en-US' '- ko-KR' | tee /tmp/ko
-          test "$(grep -c '^DM_LANG=ko' /tmp/ko)" = 2
-          echo 'PASS: profile binding, 720p output, launcher lifecycle and DM_LANG=ko'
-      - name: Build ARM64 runtime and native packer
-        if: ${{ !cancelled() }}
-        run: bash tools/build.sh
-      - name: Inspect APK and prepare a signature request
+          echo 'cc2d1fe002ba62688fe004566381befee2da0b6c2e24eca1e9bb31441a49753d  out/port.bin' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir delivery
+          apk=delivery/pragmata-android-0.40.apk
+          javac -cp "$bt/lib/apksigner.jar" -d /tmp/offline ci/OfflineApk.java
+          java -cp "$bt/lib/apksigner.jar:/tmp/offline" OfflineApk ci/port.pem out/port.bin "$apk" ci/port.sig
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging "$apk" > /tmp/id
+          grep -F "package: name='dev.pragmata.zbes' versionCode='40' versionName='0.40'" /tmp/id
+          "$bt/aapt" dump permissions "$apk" > /tmp/permissions
+          grep -F "android.permission.REQUEST_INSTALL_PACKAGES" /tmp/permissions
+          grep -F "android.permission.INTERNET" /tmp/permissions
+          "$bt/zipalign" -P 16 -c 4 "$apk"
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile('out/port.bin') as a, ZipFile('delivery/pragmata-android-0.40.apk') as b:
+              assert a.namelist()==b.namelist()
+              for n in a.namelist(): assert a.read(n)==b.read(n),n
+              native = b''.join(b.read(n) for n in b.namelist() if n.startswith('lib/arm64-v8a/libnx') and n.endswith('.so'))
+              for key in (b'DM_PRG_FULL_HD', b'DM_PRG_SOURCE_HEIGHT', b'DM_PRG_QCOM_SAFE', b'[PRG-HD] present', b'[PRG-HD] evaluated', b'[PRG-HD] source request', b'[PRG-HD] 720p packed', b'PRG QCOM SAFE compute end', b'[PRG-VRS]', b'[PRG-FG] Lite', b'[PRG-CS] request=', b'PRG QCOM SAFE select', b'PRG QCOM SAFE rewrite', b'wave64-full', b'PRG QCOM SAFE address math', b'PRG QCOM SAFE write map unavailable', b'PRG QCOM fault snapshot', b'PRG QCOM depth pass frame=', b'PRG QCOM depth bind pass=', b'PRG QCOM depth late twin changed=', b'PRG QCOM depth compiler noCache=1 disableOpt=1', b'PRG QCOM depth sync pass=', b'PRG QCOM depth draw pass=', b'after depth texel read for pass', b'PRG QCOM material split frame=', b'PRG QCOM 512 recorded frame=', b'after 512x512 pass before copies', b'PRG QCOM sparse CPU refresh:', b'PRG QCOM GPU trace: first material', b'PRG QCOM SAFE compute failed key=', b'PRG QCOM SAFE software mapping', b'PRG QCOM SAFE large key=', b'PRG QCOM SAFE retry end', b'PRG QCOM GMEM physical=', b'PRG QCOM SAFE robust=', b'PRG QCOM SAFE compile begin', b'PRG QCOM SAFE cluster stage=', b'PRG QCOM SAFE retry', b'[PRG-CACHE] exit checkpoint', b'prg_spv_rewrite',b'[PRG-CS] prewarm:', b'DM_PRG_FLOW', b'Native FG waiting for motion'):
+                  assert key in native, key
+              assert b'writeOnly=' in b.read('lib/arm64-v8a/libprg_spv.so')
+              assert b'prg_spv_rewrite' in b.read('lib/arm64-v8a/libprg_spv.so')
+              for name in ('SPIRV-Tools', 'SPIRV-Headers'): assert len(b.read('assets/prg-licenses/'+name+'.txt')) > 100
+              dex = b''.join(b.read(n) for n in b.namelist() if n.endswith('.dex'))
+              for key in (b'DM_PRG_FULL_HD', b'DM_PRG_SOURCE_HEIGHT', b'DM_PRG_QCOM_SAFE', b'DM_PRG_RE_SHADOW_RES', b'DM_PRG_RE_MESH_LOD_PCT', b'DM_PRG_FLOW=', b'prg_gsr_fg', b'hd540',b'DM_PRG_TURNIP_CS', b'DM_PRG_QCOM_ALT=1', b'vk_pso_async', b'https://api.github.com/repos/Zbes/pragmata-native/releases/latest', b'c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8'):
+                  assert key in dex,key
+              assert b'Banana Native ' not in dex
+              assert b'PRAGMATA Android' in dex and b'pragma_hud_strip' in dex
+              print('PASS: PRAGMATA build tag and HUD setting')
+          print('PASS: every packaged file matches the tested unsigned input')
+          print('PASS: HD scene, display and Qualcomm mode included in both DEX and native ARM64 code')
+          PY
+          (cd delivery && sha256sum pragmata-android-0.40.apk | tee SHA256SUMS)
+      - name: Test the signed release on Android 14
         run: |
           set -eu
-          bt="$ANDROID_HOME/build-tools/36.0.0"
-          "$bt/zipalign" -c -P 16 4 out/port.bin
-          python - <<'PY'
-          import hashlib,zipfile
-          with zipfile.ZipFile('out/port.bin') as z:
-              assert not any(n.endswith(('.nup','.nsp','.keys','.pfx','.p12','.jks','.pem')) for n in z.namelist())
-              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
-              d=b''.join(z.read(n) for n in z.namelist() if n.endswith('.dex'))
-              for s in ['게임 파일 선택','PRAGMATA','게임 시작','GSR2 NEXT','런처 언어','출력 해상도','프리셋','원작 540p','세부 조정','퀄컴 호환 모드','셰이더 준비 대기','대체 변환','540p → 1080p','720p 경량','HUD 미리보기','Turnip 가속','dev.pragmata.zbes','바로 실행','앱을 종료할까요?','Google Drive로 로그 전송','PRAGMATA_latest.txt','위치 다시 선택','조작·언어']:
-                  assert s.encode() in d,s
-          print('PASS: supplied WebP identical, launcher and side menu present')
-          PY
-          sha256sum out/port.bin
-          javac -cp "$bt/lib/apksigner.jar" -d /tmp/offline ci/OfflineApk.java
-          java -cp "$bt/lib/apksigner.jar:/tmp/offline" OfflineApk ci/port.pem out/port.bin /tmp/request.apk
-      - uses: actions/cache/save@v4
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          test -c /dev/kvm
+          if ! test -w /dev/kvm; then sudo -n setfacl -m "u:$USER:rw" /dev/kvm; fi
+          image="system-images;android-34;google_apis;x86_64"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          timeout 260 sdkmanager --install "$image" emulator platform-tools > /dev/null
+          echo 'Android 14 system image installed'
+          echo no | avdmanager create avd -f -n test -k "$image" --device pixel_5
+          cfg="$ANDROID_AVD_HOME/test.avd/config.ini"
+          sed -i -E '/^hw.lcd.(width|height|density)[[:space:]]*=/d' "$cfg"
+          printf '\nhw.lcd.width=800\nhw.lcd.height=1280\nhw.lcd.density=175\n' >> "$cfg"
+          emulator -avd test -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -feature -Vulkan -no-metrics -memory 3072 >/tmp/avd.log 2>&1 &
+          pid=$!
+          # Fail promptly when the emulator exits instead of waiting on adb.
+          (while kill -0 "$pid" 2>/dev/null; do sleep 5; done; echo 'emulator process ended') &
+          trap 'tail -12 /tmp/avd.log; timeout 7 adb emu kill || true' EXIT
+          for i in {1..100}; do
+            kill -0 "$pid"
+            if adb devices | grep -q '^emulator-'; then break; fi
+            sleep 2
+          done
+          timeout 30 adb wait-for-device
+          for i in {1..120}; do
+            if [[ "$(timeout 6 adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then break; fi
+            sleep 2
+          done
+          timeout 25 adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 900000
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell settings put system accelerometer_rotation 0
+          adb shell wm user-rotation lock 0
+          adb shell setprop debug.hwui.renderer skiagl
+          sleep 38
+          adb logcat -G 12M || true
+          curl --retry 4 --retry-all-errors --max-time 180 -fsSL https://github.com/Zbes/pragmata-native/releases/download/0.39/pragmata-android-0.39.apk -o /tmp/previous.apk
+          echo '0b61903aebe1465459eec1c97f4ab23d62eb003b93ee3af8270f9dd228bd188e  /tmp/previous.apk' | sha256sum -c -
+          if ! timeout 600 python3 -u tools/smoke.py delivery/pragmata-android-0.40.apk /tmp/previous.apk ||
+             ! timeout 260 python3 -u tools/drive_smoke.py; then
+            timeout 12 adb logcat -d | grep -E 'ANR in|FATAL EXCEPTION|AndroidRuntime|DocumentsUI|DocumentsProvider|dev.pragmata|Choreographer|avc: denied' | tail -65 || true
+            timeout 6 adb shell dumpsys activity lastanr | head -25 || true
+            timeout 6 adb shell dumpsys activity top | grep -Ei 'ACTIVITY|dev.pragmata|mStopped' | tail -16 || true
+            timeout 10 adb logcat -b crash -d || true
+            timeout 6 adb shell dumpsys window | grep mCurrentFocus || true
+            timeout 10 adb exec-out screencap -p >/tmp/failure.png || true
+            exit 1
+          fi
+          adb logcat -d | grep -E 'Displayed dev.pragmata|ANR in dev.pragmata|am_anr.*dev.pragmata|FATAL EXCEPTION' | tail -20 || true
+      - name: Inspect emulator screens (no game files)
+        if: always()
+        run: |
+          # ImageIO is already available for the Android build. Emit small JPEG
+          # chunks so the job log never contains full-resolution emulator dumps.
+          cat > /tmp/Preview.java <<'JAVA'
+          import java.awt.*;
+          import java.awt.image.BufferedImage;
+          import java.io.*;
+          import java.util.Base64;
+          import javax.imageio.ImageIO;
+          class Preview {
+              public static void main(String[] args) throws Exception {
+                  for (String label : args) {
+                      File file = new File("/tmp/" + label + ".png");
+                      if (!file.isFile() || file.length() == 0) continue;
+                      BufferedImage image = ImageIO.read(file);
+                      double scale = 840.0 / Math.max(image.getWidth(), image.getHeight());
+                      int w = (int)Math.round(image.getWidth()*scale), h = (int)Math.round(image.getHeight()*scale);
+                      BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                      Graphics2D g = out.createGraphics();
+                      g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+                      g.drawImage(image, 0, 0, w, h, null);
+                      g.dispose();
+                      ByteArrayOutputStream jpg = new ByteArrayOutputStream();
+                      ImageIO.write(out, "jpg", jpg);
+                      String data = Base64.getEncoder().encodeToString(jpg.toByteArray());
+                      for (int i=0; i<data.length(); i+=2400)
+                          System.out.println("PREVIEW_" + label + "=" + data.substring(i, Math.min(i+2400, data.length())));
+                      if (label.equals("hudh") || label.equals("hudv")) {
+                          int edge = 0;
+                          // The tablet taskbar can offset the centered dialog. Its narrow
+                          // vertical preview starts just right of the full screen midpoint.
+                          for (int x = image.getWidth()/8; x < 5*image.getWidth()/8; x++) {
+                              int streak=0;
+                              for (int y = image.getHeight()/4; y < 3*image.getHeight()/4; y++) {
+                                  int c=image.getRGB(x,y);
+                                  boolean accent=Math.abs(((c>>16)&255)-62)<12 && Math.abs(((c>>8)&255)-175)<12 && Math.abs((c&255)-236)<12;
+                                  streak=accent?streak+1:0;
+                                  edge=Math.max(streak,edge);
+                              }
+                          }
+                          if (edge<20) throw new IllegalStateException(label + " leading HUD edge clipped, pixels=" + edge);
+                          System.out.println("PASS: " + label + " leading edge visible, pixels=" + edge);
+                      }
+                  }
+              }
+          }
+          JAVA
+          java -Djava.awt.headless=true /tmp/Preview.java home elite duet gsr1 litefg detail hudv hudh lang system update data portrait failure
+      - uses: actions/upload-artifact@v4
         with:
-          path: out
-          key: prg-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: verified-pragmata-0.40
+          path: delivery
+          retention-days: 10
