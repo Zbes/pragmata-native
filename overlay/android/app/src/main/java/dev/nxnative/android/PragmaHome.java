@@ -373,15 +373,15 @@ final class PragmaHome extends LinearLayout {
         return true;
     }
     private void graphics() {
-        String[] modes=ko?new String[]{"성능","원작 540p","화질","저부하","720p 경량","720p GSR1"}:new String[]{"Performance","Original 540p","Quality","Light","720p Lite","720p GSR1"};
+        String[] modes=ko?new String[]{"휴대 360p","독 540p"}:new String[]{"Handheld 360p","Docked 540p"};
         row(l("프리셋","Preset"),
-                l("기본은 원작 독 모드에 맞춘 540p입니다. GSR2 NEXT와 SGSR 1로 1080p까지 확대합니다. 성능은 같은 540p에서 그래픽 부하를 낮추고, 화질은 720p로 그립니다.",
-                  "Original 540p targets the docked input size with GSR2 NEXT and SGSR 1 up to 1080p. Performance reduces effects at 540p. Quality renders at 720p."),
+                l("휴대는 360p, 기본값인 독은 540p로 그립니다. 두 모드 모두 GSR2 NEXT로 720p까지 복원하고 SGSR 1로 1080p까지 확대합니다. 상한은 30 FPS이며 VRS와 프레임 생성은 꺼집니다.",
+                  "Handheld renders at 360p and Docked (default) at 540p. Both use GSR2 NEXT to reach 720p and SGSR 1 to reach 1080p. Both cap at 30 FPS and disable VRS and frame generation."),
                 ()->{int i=PragmaProfile.preset(a);return i<0?l("사용자 설정","Custom"):modes[i];},
                 n->{int i=PragmaProfile.preset(a);PragmaProfile.preset(a,Math.floorMod((i<0&&n<0?0:i)+n,modes.length));},false);
         choose(l("3D → 출력 해상도","3D → output"),
-                l("게임의 3D 입력과 확대 목표입니다. 540p는 960 × 540입니다. 1080p는 게임의 720p 화면을 한 번 더 확대합니다. 지원하지 않는 게임 빌드는 기본 3D 크기를 유지합니다.",
-                  "Scene input and display target. 540p is 960 × 540. 1080p scales the 720p game frame to fit. Unrecognized builds keep the original input."),
+                l("360p는 640 × 360, 540p는 960 × 540입니다. 720p 입력도 직접 선택할 수 있습니다. 1080p 출력은 720p 게임 화면을 확대합니다. 지원하지 않는 게임 빌드는 기본 3D 크기를 유지합니다.",
+                  "Source sizes are 640 × 360 and 960 × 540. You can also select 720p manually. For 1080p output the app scales the 720p game frame. Unrecognized builds keep the original input."),
                 new String[]{"360p → 720p","432p → 864p","360p → 1080p","540p → 1080p","720p → 1080p"},
                 ()->PragmaProfile.size(a),n->PragmaProfile.size(a,n));
         int[] rates={20,30,40,45,60};
@@ -453,7 +453,7 @@ final class PragmaHome extends LinearLayout {
                 new String[]{"0","100","150","200"},new String[]{"0","+1.0","+1.5","+2.0"});
         toggle(l("반투명 그림자","Translucent shadows"),l("반투명 물체가 드리우는 그림자를 계산합니다.","Draw shadows for translucent surfaces."),
                 ()->"1".equals(PragmaProfile.detail(a,5)),v->PragmaProfile.detail(a,5,v?"1":"0"));
-        toggle(l("선택적 VRS","Selective VRS"),l("지원 GPU의 일부 장면에서 픽셀 연산을 줄입니다. 시스템 드라이버 호환 모드에서는 적용하지 않습니다.","Use a coarse shading rate on selected passes where supported. Disabled in system compatibility mode."),
+        toggle(l("선택적 VRS","Selective VRS"),l("두 프리셋 모두 기본으로 꺼져 있습니다. 일부 장면에서 픽셀 연산을 줄이지만 화면이 흐려질 수 있고 성능 향상은 기기에 따라 다릅니다. 시스템 드라이버 호환 모드에서는 적용하지 않습니다.","Off in both presets. Reduces shading work in selected scenes but may blur details. Speed gains vary by device. Disabled in system compatibility mode."),
                 ()->PragmaProfile.vrs(a),v->PragmaProfile.vrs(a,v));
         toggle(l("Turnip 가속","Turnip acceleration"),l("1080p 모드에서 읽기 전용 버퍼의 저장을 줄이고 명령 슬롯을 늘립니다. 여유 RAM이 충분하면 텍스처 교체 대기 완화를 위해 약 200 MB를 더 쓸 수 있습니다. 화면 이상이나 입력 지연이 생기면 끄세요.","Reduce read-only stores and use 12 queue slots in HD modes. Extra texture sets may use about 200 MB where memory allows. Disable for glitches or input lag."),
                 ()->PragmaProfile.fast(a),v->PragmaProfile.fast(a,v));
@@ -512,7 +512,7 @@ final class PragmaHome extends LinearLayout {
                 ()->Prefs.keepScreenPreparing(a),b->Prefs.keepScreenPreparing(a,b));
         link(l("실행 설정 초기화","Reset launch settings"),l("그래픽, FPS, HUD와 게임 언어를 처음 값으로 되돌립니다. 저장 파일은 유지합니다.","Restore the initial graphics, FPS, HUD and game language. Your saves are kept."),()->new PadFocus.Builder(a)
                 .setTitle(l("실행 설정을 초기화할까요?","Reset launch settings?"))
-                .setMessage(l("원작 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1, 한국어를 적용합니다. 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore Original 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1 and Korean. Turn off frame generation and enable the HUD."))
+                .setMessage(l("독 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1, 한국어를 적용합니다. VRS와 프레임 생성은 끄고 성능 HUD는 켭니다.","Restore Docked 540p → 1080p, 30 FPS, GSR2 NEXT, SGSR 1 and Korean. Disable VRS and frame generation and enable the HUD."))
                 .setPositiveButton(android.R.string.ok,(d,w)->{PragmaProfile.reset(a);show(0);})
                 .setNegativeButton(android.R.string.cancel,null).show());
         link(l("업데이트 확인","Check for updates"),l("최신 정식 버전을 앱에서 내려받고 Android 설치 화면에서 업데이트합니다.","Download the latest release here and confirm installation in Android."),()->{

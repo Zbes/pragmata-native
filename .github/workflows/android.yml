@@ -95,7 +95,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/candidate/')
         run: |
           set -eu
-          dir="$RUNNER_TEMP/source/pragmata-android-0.40"
+          dir="$RUNNER_TEMP/source/pragmata-android-0.41"
           mkdir -p "$dir/runtime" source
           git archive HEAD | tar -xf - -C "$dir"
           tar --exclude=.git -C runtime -cf - . | tar -C "$dir/runtime" -xf -
@@ -104,8 +104,8 @@ jobs:
           test -f "$dir/runtime/dm/gfx/vk_android/vka_bind.c"
           test -f "$dir/runtime/android/ondevice/build.sh"
           test -z "$(find "$dir" \( -name .git -o -name '*.nsp' -o -name '*.nup' -o -name '*.keys' -o -name '*.apk' -o -name '*.jks' -o -name '*.pfx' \) -print -quit)"
-          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.40-source.tar.gz pragmata-android-0.40
-          (cd source && sha256sum pragmata-android-0.40-source.tar.gz)
+          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.41-source.tar.gz pragmata-android-0.41
+          (cd source && sha256sum pragmata-android-0.41-source.tar.gz)
           echo "PASS: complete source package with pinned runtime"
       - name: Build ARM64 runtime and native packer
         if: ${{ !cancelled() }}
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/candidate/')
         with:
-          name: pragmata-source-0.40
+          name: pragmata-source-0.41
           path: source
           retention-days: 10
           compression-level: 0

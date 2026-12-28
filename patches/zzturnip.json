@@ -1,0 +1,42 @@
+{
+  "dm/gfx/vk_android/vka_dev.c": [
+    [
+      "void vka_exec_hang_parts(void);",
+      "void vka_exec_hang_parts(int prg_timeout);"
+    ],
+    [
+      "if (!strstr(what, \"-4\")) vka_exec_hang_parts();",
+      "if (!strstr(what, \"-4\")) vka_exec_hang_parts(s > 0.0);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "void vka_exec_hang_parts(void) {",
+      "// Reuse the existing per-part timestamps. A CPU-only tag describes the\n// boundary entering the next part, keyed by the slot's current generation.\n// Width/height saturate at 8191. Closed passes have no attachment metadata.\nstatic _Atomic uint64_t prg_cut_tag[NSLOT_MAX][NCHUNK + 1];\nstatic uint32_t prg_cut_info(int forced) {\n    if (V.driver_id != VK_DRIVER_ID_MESA_TURNIP) return UINT32_MAX;\n    if (!vka_rp_is_open()) return 0;\n    uint32_t w = 0, h = 0;\n    uint32_t depth = !!vka_rp_depth(&w, &h);\n    uint32_t colors = vka_rp_active_colors();\n    return (w > 8191u ? 8191u : w) | ((h > 8191u ? 8191u : h) << 13) |\n           ((colors & 15u) << 26) | (depth << 30) | ((uint32_t)forced << 31);\n}\nvoid vka_exec_hang_parts(int prg_timeout) {"
+    ],
+    [
+      "        VRED(\"GPU hang: slot %u (frame %llu, fence %llu): %s\", k, (unsigned long long)g_slot_frame[k], (unsigned long long)g_slot[k].fence, b);",
+      "        VRED(\"GPU hang: slot %u (frame %llu, fence %llu): %s\", k, (unsigned long long)g_slot_frame[k], (unsigned long long)g_slot[k].fence, b);\n        if (prg_timeout && V.driver_id == VK_DRIVER_ID_MESA_TURNIP) {\n            int i = vkhp_stuck(&in);\n            if (i > 0 && (unsigned)i <= (unsigned)NCHUNK) {\n                uint64_t tag = atomic_load_explicit(&prg_cut_tag[k][i], memory_order_relaxed);\n                uint32_t d = (uint32_t)tag;\n                if (tag && (uint32_t)(tag >> 32) == atomic_load_explicit(&g_slot_use[k], memory_order_relaxed))\n                    VRED(\"Turnip timeout: slot %u part %d entered via %s split after %u draws in previous part, prior pass %ux%u depth=%u colors=%u\",\n                         k, i + 1, (d >> 31) ? \"mid-pass\" : \"between-pass\", in.draws[i - 1],\n                         d & 8191u, (d >> 13) & 8191u, (d >> 30) & 1u, (d >> 26) & 15u);\n            }\n        }"
+    ],
+    [
+      "static void chunk(void) {",
+      "static void prg_chunk_tagged(uint32_t cut) {"
+    ],
+    [
+      "    if (ts) { g_part_draws[k][part - 1] = (uint32_t)(g_stat_draws - g_chunk_d0); g_slot_parts[k] = part + 1; }",
+      "    if (ts && cut != UINT32_MAX) {\n        uint64_t gen = atomic_load_explicit(&g_slot_use[k], memory_order_relaxed);\n        atomic_store_explicit(&prg_cut_tag[k][part], (gen << 32) | cut, memory_order_relaxed);\n    }\n    if (ts) { g_part_draws[k][part - 1] = (uint32_t)(g_stat_draws - g_chunk_d0); g_slot_parts[k] = part + 1; }"
+    ],
+    [
+      "void vka_part_split(void) { if (g_cb) chunk(); }",
+      "static void chunk(void) { prg_chunk_tagged(UINT32_MAX); }\nvoid vka_part_split(void) { if (g_cb) chunk(); }"
+    ],
+    [
+      "    if (g_chunk_draws > 0 && in >= (uint64_t)g_chunk_draws && vka_rp_split_ok(&S.rt, S.has_rt)) { vka_rp_end(); chunk(); return; }",
+      "    if (g_chunk_draws > 0 && in >= (uint64_t)g_chunk_draws && vka_rp_split_ok(&S.rt, S.has_rt)) {\n        uint32_t cut = prg_cut_info(0);\n        vka_rp_end(); prg_chunk_tagged(cut); return;\n    }"
+    ],
+    [
+      "        vka_rp_end(); chunk();\n    }\n}\nstatic uint64_t g_cur_fence;",
+      "        uint32_t cut = prg_cut_info(1);\n        vka_rp_end(); prg_chunk_tagged(cut);\n    }\n}\nstatic uint64_t g_cur_fence;"
+    ]
+  ]
+}
