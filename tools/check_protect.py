@@ -14,8 +14,9 @@ probe = dev.index("VkPhysicalDeviceDescriptorIndexingProperties prg_di")
 assert probe < dev.index(".pNext = &prg_di") < dev.index(".pNext = &pdr0") < dev.index("vk.vkGetPhysicalDeviceProperties2(V.pd, &pp0)")
 assert dev.index("vk.vkGetPhysicalDeviceFeatures2(V.pd, &f2)") < dev.index(guard) < dev.index("vk.vkCreateDevice(V.pd,")
 assert dev.index("V.desc_buf =") < dev.index(guard) < dev.index("V.prg_qcom_safe =")
-begin = replay.index("int vka_crumbs_level(void) {")
-crumbs = replay[begin:replay.index("\n}", begin) + 2]
+begin = replay.index("static int prg_watch;")
+end = replay.index("int vka_crumbs_level(void) {", begin)
+crumbs = replay[begin:replay.index("\n}", end) + 2]
 assert replay.count("vka_crumbs_dump();") >= 1
 code = r"""
 #define VK_NO_PROTOTYPES
@@ -51,6 +52,8 @@ static void check(int advertised, int advertised2, int expected) {
 
 enum { CRUMB_N = 4096 };
 static int g_crumb_lv, alloc_ok = 1;
+static uint64_t frame;
+static uint64_t vka_exec_replay_frame(void) { return frame; }
 static uint32_t memory[CRUMB_N];
 static struct { void *ptr; } g_crumb_buf;
 #define vka_static(bytes,alignment,out) (alloc_ok ? ((out)->ptr=memory,1) : 0)
@@ -96,10 +99,23 @@ int main(void) {
     override=1; check(1,1,1); // an existing explicit override on other drivers
     unsetenv("DM_VK_CRUMBS"); unsetenv("DM_PRG_QCOM_ALT");
     crumb_test(1,0); crumb_test(0,0);
+    const uint64_t first=0x9afa34b0c2072bfbULL, second=0x6e3e1db38660f8b5ULL;
+    prg_watch_dispatch(first); assert(!prg_watch); // not stock
+    crumb_test(1,0);
+    prg_watch_dispatch(9); assert(!prg_watch);
+    prg_watch_dispatch(first); assert(prg_watch==1 && !g_crumb_lv);
+    frame=90; prg_watch_part(); assert(g_crumb_lv==2);
+    frame=101; prg_watch_part(); assert(g_crumb_lv==2);
+    frame=102; prg_watch_part(); assert(!g_crumb_lv);
+    prg_watch_dispatch(second); prg_watch_part(); assert(!g_crumb_lv);
+    prg_watch=0; alloc_ok=0;
+    prg_watch_dispatch(second); prg_watch_part(); assert(!g_crumb_lv);
+    alloc_ok=1; prg_watch=0;
     setenv("DM_PRG_QCOM_ALT","1",1);
     crumb_test(0,0); crumb_test(1,2);
     alloc_ok=0; crumb_test(1,0); alloc_ok=1;
     setenv("DM_VK_CRUMBS","0",1); crumb_test(1,0);
+    prg_watch_dispatch(second); prg_watch_part(); assert(!g_crumb_lv);
     setenv("DM_VK_CRUMBS","1",1); crumb_test(1,1); crumb_test(0,1);
     return 0;
 }
@@ -116,4 +132,4 @@ with tempfile.TemporaryDirectory() as td:
                         dm / "third_party/vulkan-headers/include", source,
                         *(["-static"] if run else []), "-o", exe], check=True)
         subprocess.run([*run, exe], check=True)
-        print(f"PASS: {cc} stock Qualcomm buffer robustness and alternate-only GPU breadcrumbs")
+        print(f"PASS: {cc} stock Qualcomm buffer robustness and bounded GPU trace and alternate mode")

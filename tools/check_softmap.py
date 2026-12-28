@@ -94,6 +94,20 @@ static int mtl_vpool_unmap_defer(uint64_t a, uint64_t b, uint64_t c, uint64_t d,
     section(nvn, "static struct vpool *vpool_at(const void *pool, uint64_t a) {", "int nvn_sparse_pool(") + \
     section(nvn, "uint64_t nvn_sparse_run(uint64_t a, uint64_t n, uint64_t *physical) {", "// Runs of consecutive physical pages") + r"""
 
+static unsigned visits;
+static int count_run(const uint8_t *p, uint64_t n, uint64_t arg) {
+    ++visits; return 0;
+}
+static const uint8_t *changed;
+static uint64_t edited;
+static int nvn_dirty_since(const uint8_t *p, uint64_t n, uint64_t stamp) {
+    return edited > stamp && changed >= p && changed < p+n;
+}
+static int nvn_dirty_span_clean(const void *span, uint64_t born, uint64_t stamp) {
+    return edited <= stamp;
+}
+""" + section(nvn, "static uint64_t g_vp_meta_skip,", "static int run_protect(") + \
+    section(nvn, "int nvn_sparse_since_locked(", "void nvn_sparse_meta_stats(") + r"""
 enum { page = 4096, bytes = 16 * page };
 static int change(pool_t *p, uint64_t po, uint64_t vo, uint64_t n) {
     map_req req = {.phys=p, .poff=po, .voff=vo, .size=n};
@@ -134,7 +148,7 @@ int main(int argc, char **argv) {
         if (mode == 6) {
             native_result = 1;
             assert(change(&phys, 0, 0, bytes) && native_calls == 2);
-            assert(nvn_sparse_run(a, bytes, &r) == bytes && r == p);
+            assert(!v->prg_soft && nvn_sparse_run(a, bytes, &r) == bytes && r == p);
         }
     } else {
         assert(!prg_soft_covered(a,a+bytes,a,bytes+page,p));
@@ -150,6 +164,26 @@ int main(int argc, char **argv) {
         assert(nvn_sparse_run(a+1, bytes, &r) == bytes-1 && r == p+1);
         uint8_t val = 0;
         assert(!nvn_sparse_copy(&virt, &val, a, 1) && val == 42);
+        // Updating a backing page does not remap the virtual address.
+        uint64_t gen = atomic_load(&g_vp_gen);
+        assert(!nvn_sparse_since(&virt, a, bytes, gen, 11));
+        changed = physical + 3*page;
+        edited = 12;
+        assert(nvn_sparse_since(&virt, a, bytes, gen, 11));
+        assert(!nvn_sparse_since(&virt, a+2*page, page, gen, 11));
+        assert(!nvn_sparse_since(&virt, a+3*page, page, gen, 12));
+        assert(atomic_load(&g_vp_gen) == gen);
+        // Dropping part of a linear group must invalidate just those pages.
+        vpool_drop_phys(physical + 3*page, page);
+        assert(atomic_load(&g_vp_gen) == gen+1);
+        assert(nvn_sparse_since(&virt, a+3*page, page, gen, 12));
+        assert(!nvn_sparse_since(&virt, a+3*page, page, gen+1, 12));
+        assert(!nvn_sparse_since(&virt, a+2*page, page, gen, 12));
+        assert(nvn_sparse_copy(&virt, &val, a+3*page, 1) == 1 && !val);
+        assert(nvn_sparse_run(a, bytes, &r) == 3*page && r == p);
+        assert(change(&phys,3*page,3*page,page));
+        assert(v->prg_soft && !vpt_walk(&virt, a, bytes, ~0ull, count_run, 0));
+        assert(visits == 3); // adjacent ranges from three distinct runs
         assert(change(NULL,0,page,page));
         assert(nvn_sparse_run(a, bytes, &r) == page && r == p);
         assert(nvn_sparse_copy(&virt, &val, a+page, 1) == 1 && !val);

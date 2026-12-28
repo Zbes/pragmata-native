@@ -15,6 +15,37 @@ int main(int argc, char **argv) {
     f.read(reinterpret_cast<char*>(v.data()),bytes); assert(f);
     std::vector<uint32_t> original=v;
     char msg[256]; size_t n=0; uint32_t *result=nullptr;
+    if (argc == 3 && !strcmp(argv[2],"guard")) {
+        spvtools::SpirvTools validator(SPV_ENV_VULKAN_1_3);
+        assert(validator.Validate(v));
+        Counts before;
+        before.scan(v);
+        // The only removable stores in this module are to %800.
+        std::vector<uint32_t> expected(v.begin(),v.begin()+5);
+        for (size_t i=5; i<v.size(); i+=v[i]>>16) {
+            if (v[i]==((3u<<16)|62u) && v[i+1]==800) continue;
+            expected.insert(expected.end(),v.begin()+i,v.begin()+i+(v[i]>>16));
+        }
+        assert(expected.size()+6==v.size());
+        assert(prg_drop_write_only(validator,v,before)==2);
+        assert(v==expected && validator.Validate(v) && prg_effects(v)==prg_effects(original));
+        assert(!prg_drop_write_only(validator,v,before) && v==expected);
+        v=original;
+        ++before.stores; // Reject mismatched counts without touching the input.
+        assert(!prg_drop_write_only(validator,v,before) && v==original);
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[2],"fallback")) {
+        int r=prg_spv_rewrite(v.data(),v.size(),3,0,&result,&n,msg,sizeof msg);
+        std::cerr<<"fallback: "<<r<<" "<<msg<<" words="<<v.size()<<"->"<<n<<"\n";
+        assert(r==1 && result && n<v.size() && v==original && strstr(msg,"dce=0"));
+        assert(strstr(msg,"writeOnly=") && !strstr(msg,"writeOnly=0") && strstr(msg,"dceCheck="));
+        std::vector<uint32_t> out(result,result+n); free(result);
+        Counts after;
+        after.scan(out);
+        assert(after.stores>=1 && after.stores<65 && after.atomic==1);
+        return 0;
+    }
     if (argc == 3 && !strcmp(argv[2],"stores")) {
         Counts before,after;
         before.scan(v);
@@ -22,6 +53,7 @@ int main(int argc, char **argv) {
         int r=prg_spv_rewrite(v.data(),v.size(),3,0,&result,&n,msg,sizeof msg);
         std::cerr<<"store stress: "<<r<<" "<<msg<<" words="<<v.size()<<"->"<<n<<"\n";
         assert(r==1 && result && n<v.size() && v==original && strstr(msg,"dce=1"));
+        assert(strstr(msg,"writeOnly=0") && strstr(msg,"dceCheck=ok"));
         std::vector<uint32_t> out(result,result+n); free(result);
         after.scan(out);
         assert(after.stores==1 && after.atomic==1 && after.branches==512);
@@ -82,6 +114,77 @@ int main(int argc, char **argv) {
 }
 CPP
 g++ -std=c++17 -O2 -I. "$tmp/test.cpp" -lSPIRV-Tools-opt -lSPIRV-Tools -lpthread -o "$tmp/qopt"
+# Exercise the fallback directly against a physical-addressing module. ID 801
+# coincides with a literal and must be retained, even without any actual reads.
+sed -e '/^OpCapability Group/d' -e '/^%main = OpFunction/,$d' \
+    -e '/^OpCapability Shader/a OpCapability PhysicalStorageBufferAddresses' \
+    -e 's/OpMemoryModel Logical/OpMemoryModel PhysicalStorageBuffer64/' cluster.spvasm > "$tmp/guard.asm"
+cat >> "$tmp/guard.asm" <<'ASM'
+%ptr = OpTypePointer Function %u
+%reader = OpTypeFunction %u %ptr
+%literal = OpConstant %u 801
+%main = OpFunction %void None %fn
+%entry = OpLabel
+%800 = OpVariable %ptr Function
+%801 = OpVariable %ptr Function
+%read = OpVariable %ptr Function
+%copied = OpVariable %ptr Function
+%escaped = OpVariable %ptr Function
+%vol = OpVariable %ptr Function
+%initialized = OpVariable %ptr Function %zero
+%idx = OpLoad %u %local
+OpStore %800 %idx
+OpStore %801 %idx
+OpStore %read %idx
+OpStore %copied %idx
+OpStore %escaped %idx
+OpStore %vol %idx
+OpStore %vol %zero Volatile
+OpStore %initialized %idx
+%fromRead = OpLoad %u %read
+%copy = OpCopyObject %ptr %copied
+%fromCopy = OpLoad %u %copy
+%fromCall = OpFunctionCall %u %callee %escaped
+%target = OpAccessChain %pout %out %zero %idx
+OpStore %target %fromCall
+OpStore %800 %zero
+OpReturn
+OpFunctionEnd
+%callee = OpFunction %u None %reader
+%param = OpFunctionParameter %ptr
+%label = OpLabel
+%value = OpLoad %u %param
+OpReturnValue %value
+OpFunctionEnd
+ASM
+spirv-as --preserve-numeric-ids --target-env vulkan1.3 "$tmp/guard.asm" -o "$tmp/guard.spv"
+spirv-val --target-env vulkan1.3 "$tmp/guard.spv"
+"$tmp/qopt" "$tmp/guard.spv" guard
+# VariablePointersStorageBuffer makes aggressive DCE decline the module.
+python3 - <<'PY' > "$tmp/fallback.asm"
+from pathlib import Path
+prefix=Path("cluster.spvasm").read_text().split("%main = OpFunction")[0]
+print("\n".join(line for line in prefix.splitlines() if "OpCapability Group" not in line)
+      .replace("OpCapability Shader","OpCapability Shader\nOpCapability VariablePointersStorageBuffer"))
+print("""%ptr = OpTypePointer Function %u
+%device = OpConstant %u 1
+%main = OpFunction %void None %fn
+%entry = OpLabel""")
+for k in range(64):
+    print(f"%var{k} = OpVariable %ptr Function")
+print("%idx = OpLoad %u %local")
+for k in range(64):
+    print(f"OpStore %var{k} %idx")
+print("""%target = OpAccessChain %pout %out %zero %idx
+OpStore %target %idx
+%atomic = OpAtomicIAdd %u %target %device %zero %idx
+OpReturn
+OpFunctionEnd""")
+PY
+spirv-as --target-env vulkan1.3 "$tmp/fallback.asm" -o "$tmp/fallback.spv"
+spirv-val --target-env vulkan1.3 "$tmp/fallback.spv"
+"$tmp/qopt" "$tmp/fallback.spv" fallback
+echo "PASS: write-only fallback, rejected escapes, volatile, physical addressing and literal collisions"
 # A long chain of dynamic diamonds. Every path writes eight locals. Their
 # merged values feed one storage-buffer store and one observable atomic.
 python3 - <<'PY' > "$tmp/stores.asm"

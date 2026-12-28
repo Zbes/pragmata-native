@@ -1,0 +1,108 @@
+{
+  "dm/gfx/nvn/hle_nvn.c": [
+    [
+      "    int cleared = 0;\n    for (int k = 0; k < g_nvp; k++) {",
+      "    // The global clock alone cannot invalidate a page whose physical pointer\n    // just disappeared. Publish the same generation on each removed entry.\n    uint64_t drop_gen = 0;\n    int cleared = 0;\n    for (int k = 0; k < g_nvp; k++) {"
+    ],
+    [
+      "                pt[e].phys = NULL; pt[e].live = 0; cleared = 1; leaf_cleared = 1;",
+      "                if (!cleared) drop_gen = atomic_fetch_add(&g_vp_gen, 1) + 1;\n                if (v->prg_soft) pt[e].gen = drop_gen;\n                pt[e].phys = NULL; pt[e].live = 0; cleared = 1; leaf_cleared = 1;"
+    ],
+    [
+      "    if (cleared) {\n        uint64_t ng = atomic_fetch_add(&g_vp_gen, 1) + 1;",
+      "    if (cleared) {\n        uint64_t ng = drop_gen;"
+    ],
+    [
+      "    uint64_t checked_bi = UINT64_MAX;",
+      "    // Physical neighbors can belong to different dirty-tracking ranges.\n    // Protect/check each mapping separately, even if two ranges touch.\n    uint64_t run_gen = 0;\n    uint64_t checked_bi = UINT64_MAX;"
+    ],
+    [
+      "        if (rs && e->phys == re) { re += step; continue; }\n        if (rs) r = fn(rs, (uint64_t)(re - rs), arg);\n        rs = e->phys; re = rs + step;",
+      "        if (rs && e->phys == re && (!v->prg_soft || run_gen == e->gen)) { re += step; continue; }\n        if (rs) r = fn(rs, (uint64_t)(re - rs), arg);\n        rs = e->phys; re = rs + step; run_gen = e->gen;"
+    ],
+    [
+      "uint64_t len, size, top; int nrun; struct vrun {",
+      "uint64_t len, size, top; int nrun, prg_soft; struct vrun {"
+    ],
+    [
+      "    if (mapped == 2) {\n        static unsigned reports; // g_vp_mu",
+      "    if (mapped == 2) {\n        v->prg_soft = 1;\n        static unsigned reports; // g_vp_mu"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_tex.c": [
+    [
+      "    if (enabled < 0) enabled = VKA_ENV(\"DM_VK_TEX_POOL_LIFETIME\", 0) != 0;",
+      "    if (enabled < 0) enabled = VKA_ENV(\"DM_VK_TEX_POOL_LIFETIME\", V.prg_qcom_safe) != 0;"
+    ],
+    [
+      "    int dirty_scan = now != seen, sparse_scan = vnow != vseen, vid_new = vw != vw_seen || ve != ve_seen;",
+      "    int dirty_scan = now != seen, sparse_scan = vnow != vseen, vid_new = vw != vw_seen || ve != ve_seen;\n    // An upload into an existing mapping changes the dirty clock alone.\n    // Only revisit CPU-backed images, using the usual leaf and band filters.\n    const int prg_cpu_scan = dirty_scan && !sparse_scan && V.prg_qcom_safe && prg_vp_soft();\n    static uint64_t prg_refreshes;\n    uint64_t prg_hits = 0;"
+    ],
+    [
+      "        if (sparse_scan && g_nsparse_live) {",
+      "        if ((sparse_scan || prg_cpu_scan) && g_nsparse_live) {"
+    ],
+    [
+      "                if (!nvn_sparse_since_locked(im->vpool, (uint64_t)(uintptr_t)im->mem, im->L.size, im->vgen, im->stamp)) continue;",
+      "                if (prg_cpu_scan && (im->vbind || im->stamp >= now)) continue;\n                if (!nvn_sparse_since_locked(im->vpool, (uint64_t)(uintptr_t)im->mem, im->L.size, im->vgen, im->stamp)) continue;\n                if (prg_cpu_scan) ++prg_hits;"
+    ],
+    [
+      "                if (!sparse_scan || !nvn_sparse_since(im->vpool, (uint64_t)(uintptr_t)im->mem, im->L.size, im->vgen, im->stamp)) continue;",
+      "                if (!sparse_scan && !(prg_cpu_scan && im->stamp < now)) continue;\n                if (!nvn_sparse_since(im->vpool, (uint64_t)(uintptr_t)im->mem, im->L.size, im->vgen, im->stamp)) continue;\n                if (prg_cpu_scan) ++prg_hits;"
+    ],
+    [
+      "    nvn_pool_use(0);   // (write_tex takes it again",
+      "    if (prg_hits) {\n        uint64_t prior = prg_refreshes;\n        prg_refreshes += prg_hits;\n        if (prior < 4 || (prior >> 8) != (prg_refreshes >> 8))\n            VLOG(\"PRG QCOM sparse CPU refresh: %llu images (%llu total, mappings unchanged)\",\n                 (unsigned long long)prg_hits, (unsigned long long)prg_refreshes);\n    }\n    nvn_pool_use(0);   // (write_tex takes it again"
+    ],
+    [
+      "static void write_tex(int id, VkCommandBuffer cb, VkWriteDescriptorSet *w, VkDescriptorImageInfo *ii, uint64_t *serial) {",
+      "// Missing sampled views must replace stale table entries. Preserve the logical\n// null slot for feedback, so a real image is still requested on the first read.\n// Called on the recording thread with g_tmu released, before draw_sub_begin.\nstatic VkImageView prg_sample_zero(const treg_ent *e, VkCommandBuffer cb) {\n    if (!V.prg_qcom_safe || V.db_on || e->img || e->t.d.samples > 1 || !cb) return VK_NULL_HANDLE;\n    const view_t *v = e->has_v ? &e->v : NULL;\n    int target = v && v->set_target ? v->target : e->t.d.target;\n    uint8_t dim;\n    switch (target) {\n    case NVN_TEXTURE_TARGET_1D:\n    case NVN_TEXTURE_TARGET_2D: dim = 1; break;\n    case NVN_TEXTURE_TARGET_1D_ARRAY:\n    case NVN_TEXTURE_TARGET_2D_ARRAY: dim = 1 | DMSH_VK_DIM_ARRAY; break;\n    case NVN_TEXTURE_TARGET_3D: dim = 2; break;\n    case NVN_TEXTURE_TARGET_CUBEMAP: dim = 3; break;\n    case NVN_TEXTURE_TARGET_CUBEMAP_ARRAY: dim = 3 | DMSH_VK_DIM_ARRAY; break;\n    default: return VK_NULL_HANDLE;\n    }\n    vka_fmt f;\n    if (!vka_fmt_of(v && v->set_format ? v->format : e->t.d.format, &f)) return VK_NULL_HANDLE;\n    if (f.kind == 1 || (f.kind >= 3 && typed_stencil_view(e, aspect_of(f.kind)))) dim |= DMSH_VK_DIM_UINT;\n    if (f.kind == 2) dim |= DMSH_VK_DIM_SINT;\n    return prg_placeholder_cb(dim, 0, cb);\n}\nstatic void write_tex(int id, VkCommandBuffer cb, VkWriteDescriptorSet *w, VkDescriptorImageInfo *ii, uint64_t *serial) {"
+    ],
+    [
+      "    if (!view) view = g_null_view;\n    pthread_mutex_lock(&g_tmu);",
+      "    if (!view) view = g_null_view;\n    VkImageView descriptor = view;\n    if (!descriptor) descriptor = prg_sample_zero(e, cb);\n    pthread_mutex_lock(&g_tmu);"
+    ],
+    [
+      "    *ii = (VkDescriptorImageInfo){VK_NULL_HANDLE, view, VK_IMAGE_LAYOUT_GENERAL};",
+      "    *ii = (VkDescriptorImageInfo){VK_NULL_HANDLE, descriptor, VK_IMAGE_LAYOUT_GENERAL};"
+    ],
+    [
+      "        if (put) { if (put == 2) need_drain = 1; nw++; }   // (a slot that holds that view already: not written again)",
+      "        if (V.prg_qcom_safe && put == 2 && !ser && !w[nw].dstBinding) {\n            static unsigned cleared;\n            if (++cleared <= 4 || !(cleared & (cleared - 1)))\n                VLOG(\"PRG QCOM sampled slot %d replaced with zero view (%u overwrites)\", id, cleared);\n        }\n        if (put) { if (put == 2) need_drain = 1; nw++; }   // (a slot that holds that view already: not written again)"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "VkImageView placeholder(uint8_t dim, int storage) {",
+      "VkImageView placeholder(uint8_t dim, int storage) {\n    return prg_placeholder_cb(dim, storage, g_cb);\n}\nVkImageView prg_placeholder_cb(uint8_t dim, int storage, VkCommandBuffer cb) {"
+    ],
+    [
+      "        *pim = vka_tex_get(tt, g_cb);\n        if (!*pim) return VK_NULL_HANDLE;",
+      "        *pim = vka_tex_get(tt, cb);\n        if (!*pim) return VK_NULL_HANDLE;\n        // Permanent placeholder views may also live in the sampled pool.\n        if (V.prg_qcom_safe) vka_tex_ref(*pim);"
+    ],
+    [
+      "    return VKA_ENV(\"DM_VK_DISPATCH_ORDER\", V.driver_id == VK_DRIVER_ID_MESA_TURNIP) != 0;",
+      "    // Stock Adreno also consumes indirect arguments produced on the GPU.\n    return VKA_ENV(\"DM_VK_DISPATCH_ORDER\", V.prg_qcom_safe || V.driver_id == VK_DRIVER_ID_MESA_TURNIP) != 0;"
+    ],
+    [
+      "    if (!sh[5]) SKIP(\"dispatch with no compute shader bound: skipped\");",
+      "    if (!sh[5]) SKIP(\"dispatch with no compute shader bound: skipped\");\n    if (V.prg_qcom_safe) prg_watch_dispatch(sh[5]->key);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "int vka_crumbs_level(void);",
+      "int vka_crumbs_level(void);\nvoid prg_watch_dispatch(uint64_t key);\nVkImageView prg_placeholder_cb(uint8_t dim, int storage, VkCommandBuffer cb);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "int vka_crumbs_level(void) {",
+      "// A short capture around the first heavy material dispatch. Start and\n// stop only on part boundaries. Explicit trace settings always win.\nstatic int prg_watch;\nstatic uint64_t prg_start;\nvoid prg_watch_dispatch(uint64_t key) {\n    if (prg_watch || !V.prg_qcom_safe ||\n        (key != 0x9afa34b0c2072bfbULL && key != 0x6e3e1db38660f8b5ULL)) return;\n    const char *e = getenv(\"DM_VK_CRUMBS\");\n    prg_watch = g_crumb_lv == 0 && (!e || !*e) ? 1 : -1;\n}\nstatic void prg_watch_part(void) {\n    if (prg_watch == 1) {\n        prg_watch = -1;\n        if (g_crumb_lv != 0 || !vka_static(CRUMB_N * 4, 4, &g_crumb_buf)) return;\n        memset(g_crumb_buf.ptr, 0, CRUMB_N * 4);\n        prg_start = vka_exec_replay_frame();\n        prg_watch = 2;\n        g_crumb_lv = 2;\n        VLOG(\"PRG QCOM GPU trace: first material transition at frame %llu\", (unsigned long long)prg_start);\n    } else if (prg_watch == 2 && vka_exec_replay_frame() >= prg_start + 12) {\n        prg_watch = -1;\n        g_crumb_lv = 0;\n        VLOG(\"PRG QCOM GPU trace: capture complete\");\n    }\n}\nint vka_crumbs_level(void) {"
+    ],
+    [
+      "    if (!cb || vka_hung() || vka_crumbs_level() < (kind == CR_DISPATCH || kind == CR_PASS_END ? 2 : 1)) return;",
+      "    if (!cb || vka_hung()) return;\n    if (kind == CR_PART_BEGIN && prg_watch > 0) prg_watch_part();\n    if (vka_crumbs_level() < (kind == CR_DISPATCH || kind == CR_PASS_END ? 2 : 1)) return;"
+    ]
+  ]
+}

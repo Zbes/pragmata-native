@@ -53,26 +53,86 @@ static std::vector<uint32_t> prg_effects(const std::vector<uint32_t>& w) {
 // Avoid the size preset (inlining, loop unrolling) and global value numbering
 // (per-block maps) on the two exceptionally large compute programs.
 static bool prg_prune_local(spv_target_env env, spvtools::SpirvTools& validator,
-                            std::vector<uint32_t>& w, Counts& current) {
+                            std::vector<uint32_t>& w, Counts& current, const char*& why) {
+    why="skip";
     if (!current.stores || !w[3] || w[3]>393216u) return false;
     try {
         spvtools::Optimizer dce(env);
         dce.RegisterPass(spvtools::CreateAggressiveDCEPass(true)); // preserve interface
         std::vector<uint32_t> reduced;
-        if (!dce.Run(w.data(),w.size(),&reduced) || reduced.size()<5 ||
-            reduced.size()>=w.size() || reduced[3]>393216u ||
-            !validator.Validate(reduced)) return false;
+        why="run";
+        if (!dce.Run(w.data(),w.size(),&reduced) || reduced.size()<5) return false;
+        why="size";
+        if (reduced.size()>=w.size() || reduced[3]>393216u) return false;
+        why="invalid";
+        if (!validator.Validate(reduced)) return false;
         Counts candidate;
         candidate.scan(reduced);
+        why="effects";
         if (candidate.branches>current.branches || candidate.stores>current.stores ||
             candidate.phi>current.phi || candidate.cluster!=current.cluster ||
             candidate.atomic!=current.atomic || candidate.barrier!=current.barrier ||
             prg_effects(w)!=prg_effects(reduced)) return false;
         current=candidate;
         w.swap(reduced);
+        why="ok";
         return true;
     } catch (...) {
+        why="exception";
         return false;
+    }
+}
+
+// Some modules cannot use aggressive DCE. On the already validated SSA copy,
+// prove write-only access for scalar Function variables without alias analysis.
+// Every operand other than the declaration ID or a plain store destination
+// vetoes the ID, even a coincident literal. This includes decorations, reads,
+// address escapes, pointer copies and stores with any memory operand.
+static unsigned prg_drop_write_only(spvtools::SpirvTools& validator,
+                                    std::vector<uint32_t>& w, Counts& current) {
+    if (!current.stores || w.size()<5 || !w[3] || w[3]>393216u) return 0;
+    try {
+        enum : unsigned char { Scalar=1, FunctionPtr, Local };
+        std::vector<unsigned char> kind(w[3]);
+        for (size_t i=5; i<w.size(); i+=w[i]>>16) {
+            const uint32_t *p=&w[i];
+            const unsigned op=*p&65535u, len=*p>>16;
+            if (op==20 || op==21 || op==22) kind[p[1]]=Scalar; // Bool, Int, Float
+            if (op==32 && p[2]==7 && kind[p[3]]==Scalar) kind[p[1]]=FunctionPtr;
+            if (op==59 && len==4 && p[3]==7 && kind[p[1]]==FunctionPtr) kind[p[2]]=Local;
+        }
+        for (size_t i=5; i<w.size(); i+=w[i]>>16) {
+            const uint32_t *p=&w[i];
+            const unsigned op=*p&65535u, len=*p>>16;
+            for (unsigned j=1; j<len; ++j) {
+                if ((op==59 && j==2) || (op==62 && len==3 && j==1)) continue;
+                if (p[j]<kind.size()) kind[p[j]]=0;
+            }
+        }
+        std::vector<uint32_t> reduced;
+        reduced.reserve(w.size());
+        size_t start=0;
+        unsigned count=0;
+        for (size_t i=5; i<w.size(); i+=w[i]>>16) {
+            if (w[i]!=((3u<<16)|62u) || kind[w[i+1]]!=Local) continue;
+            reduced.insert(reduced.end(),w.begin()+start,w.begin()+i);
+            start=i+3;
+            ++count;
+        }
+        if (!count) return 0;
+        reduced.insert(reduced.end(),w.begin()+start,w.end());
+        if (!validator.Validate(reduced) || prg_effects(reduced)!=prg_effects(w)) return 0;
+        Counts candidate;
+        candidate.scan(reduced);
+        if (candidate.stores+count!=current.stores || candidate.loads!=current.loads ||
+            candidate.branches!=current.branches || candidate.phi!=current.phi ||
+            candidate.atomic!=current.atomic || candidate.barrier!=current.barrier ||
+            candidate.cluster!=current.cluster) return 0;
+        current=candidate;
+        w.swap(reduced);
+        return count;
+    } catch (...) {
+        return 0;
     }
 }
 
@@ -137,14 +197,17 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
         const size_t ssaWords=out.size();
         // SSA may temporarily grow a module while both new Phi values
         // and obsolete stores are live. Enforce the input size after DCE.
-        const bool pruned=lower==3 && prg_prune_local(env,validator,out,after);
+        const char *why="skip";
+        const bool pruned=lower==3 && prg_prune_local(env,validator,out,after,why);
+        const unsigned dropped=lower==3 && !pruned ? prg_drop_write_only(validator,out,after) : 0;
         if (lower==3 && out.size()>n) return 0;
         snprintf(msg,cap,"cluster=%u lowered=%d loads=%u/%u stores=%u/%u phi=%u/%u branches=%u/%u barriers=%u/%u atomics=%u/%u",
             before.cluster,changed?changed-1:0,before.loads,after.loads,before.stores,after.stores,
             before.phi,after.phi,before.branches,after.branches,before.barrier,after.barrier,before.atomic,after.atomic);
         if (lower==3) {
             const size_t used=strlen(msg);
-            snprintf(msg+used,cap-used," dce=%d ssaWords=%zu",int(pruned),ssaWords);
+            snprintf(msg+used,cap-used," dce=%d ssaWords=%zu writeOnly=%u dceCheck=%s",
+                     int(pruned),ssaWords,dropped,why);
         }
         if (out.size()==n && !memcmp(input,out.data(),n*sizeof(uint32_t))) return 0;
         auto data=static_cast<uint32_t*>(malloc(out.size()*sizeof(uint32_t)));
