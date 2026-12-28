@@ -1,0 +1,104 @@
+name: Publish PRAGMATA Android 0.41
+on:
+  push:
+    branches: [build-0.41]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.41
+          run-id: 52250786705
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.41
+          run-id: 52249897132
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo '162535d246587f746faa6376f9bbfdac80302726aa21bc785797242d1b7301c3  pragmata-android-0.41.apk' | sha256sum -c -
+          echo '2dbb76c8ca554c325fdfebd6cf03a456f2d4e4aea1f4c9471faa9774653bd58c  pragmata-android-0.41-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.41.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.41.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='41' versionName='0.41'" /tmp/app
+          tar -tzf pragmata-android-0.41-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.41/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = '732f48b984de10e539dbba42906757a1a0491efe'
+          test "$(gh api "$base/git/ref/heads/release/0.41" --jq .object.sha)" = '732f48b984de10e539dbba42906757a1a0491efe'
+          test "$(gh api "$base/actions/runs/52250786705" --jq .head_sha)" = '1cbbbde88b28387873b3c3377fb0235eaaf24897'
+          test "$(gh api "$base/actions/runs/52250786705" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52249897132" --jq .head_sha)" = '732f48b984de10e539dbba42906757a1a0491efe'
+          test "$(gh api "$base/actions/runs/52249897132" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/18032110884" --jq .digest)" = 'sha256:86190883ae652306b92029943acd90eee0dc2d52a655b4b9d13bdd4cb0a09ca1'
+          test "$(gh api "$base/actions/artifacts/18032710325" --jq .digest)" = 'sha256:ccc69d296f3a5a213d944fef8b36c6817fd70b064ea30a5da3f00583e915f7f4'
+          test "$(gh api "$base/releases/latest" --jq .tag_name)" = "0.40"
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.41")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.41 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.41/pragmata-android-0.41.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.41/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.41/pragmata-android-0.41-source.tar.gz)
+
+          Android 13 이상 ARM64용입니다. 게임 파일은 포함하지 않습니다. 게임과 준비 작업을 마친 뒤 0.34~0.40에서는 **시스템 → 업데이트 확인 → 다운로드 → 설치**를 사용하세요. 이전 버전은 APK를 직접 덮어 설치할 수 있습니다.
+
+          ### Turnip에서 비교하는 두 가지 프리셋
+
+          - **휴대 360p**는 640 × 360, **독 540p**는 960 × 540으로 그립니다. 새 설치와 초기화의 기본값은 독 540p입니다.
+          - 두 프리셋 모두 GSR2 NEXT로 1280 × 720까지 복원하고 SGSR 1로 1920 × 1080까지 확대합니다. 그림자 512, 주변광 차폐 64, 원거리 디테일 65%, 게임 상한 30 FPS로 맞췄습니다.
+          - 프리셋을 선택하면 선택적 VRS와 프레임 생성이 꺼집니다. 720p 입력과 세부 조정은 개별 설정에서 계속 사용할 수 있습니다.
+          - **업데이트는 기존 설정을 유지합니다.** 기존 값이 사용자 설정으로 보이거나 VRS가 켜져 있다면 **그래픽 → 프리셋**에서 원하는 모드를 고르고 게임을 다시 시작하세요. 드라이버는 바뀌지 않습니다.
+
+          ### 안정성과 검증
+
+          0.40에서 Turnip이 응답하지 않은 사례가 있어 멈춘 작업 직전의 렌더링 분할 정보를 추가했습니다. 분할 기준은 유지합니다. 퀄컴 기본 드라이버에서도 로딩 중 종료될 수 있습니다. 30 FPS 유지와 Y700 실기 안정성은 추가 확인이 필요합니다.
+
+          ARM64 빌드, 프리셋 및 Vulkan 회귀 테스트, APK 서명, Android 14 에뮬레이터에서 0.40 덮어 설치와 새 설치를 확인했습니다. 게임 진행과 클라우드 동기화는 이 검사에 포함되지 않습니다.
+
+          ### English
+
+          Choose Handheld 360p or Docked 540p (default) in Graphics. Only the 3D input differs. Both use GSR2 NEXT to 720p and SGSR 1 to 1080p, with a 30 FPS cap, selective VRS off and frame generation off. Manual 720p is still available. Updates preserve existing settings. Choose a preset to apply its values and restart the game. Your driver stays selected.
+
+          Added Turnip timeout diagnostics. Hangs and stock Qualcomm loading failures remain under investigation. Frame rates need on-device testing. No game files are included.
+          NOTES
+          gh release create 0.41 delivery/pragmata-android-0.41.apk delivery/pragmata-android-0.41-source.tar.gz --target 732f48b984de10e539dbba42906757a1a0491efe --title 'PRAGMATA Android 0.41' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.41" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.41" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:162535d246587f746faa6376f9bbfdac80302726aa21bc785797242d1b7301c3","sha256:2dbb76c8ca554c325fdfebd6cf03a456f2d4e4aea1f4c9471faa9774653bd58c"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.41 --jq .object.sha)" = '732f48b984de10e539dbba42906757a1a0491efe'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.41
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.41.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.41-source.tar.gz" -o /tmp/public.tar.gz
+          echo '162535d246587f746faa6376f9bbfdac80302726aa21bc785797242d1b7301c3  /tmp/public.apk' | sha256sum -c -
+          echo '2dbb76c8ca554c325fdfebd6cf03a456f2d4e4aea1f4c9471faa9774653bd58c  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
