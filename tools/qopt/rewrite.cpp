@@ -38,7 +38,7 @@ static std::vector<uint32_t> prg_effects(const std::vector<uint32_t>& w) {
         if (op==59 && p[3]==7) local[p[2]]=1; // OpVariable Function
         if (op==62 && len==3 && local[p[1]]) continue;
         if (op==14 || op==15 || op==16 || op==331 || op==57 ||
-            (op==71 && (p[2]==33 || p[2]==34)) || // Binding / DescriptorSet
+            (op==71 && (p[2]==1 || p[2]==33 || p[2]==34)) || // SpecId / Binding / DescriptorSet
             (op==61 && len>4 && (p[4]&1u)) || // volatile load
             (op>=62 && op<=64) || op==99 || op==224 || op==225 ||
             (op>=227 && op<=242) || op==318 || op==319 ||
@@ -48,31 +48,61 @@ static std::vector<uint32_t> prg_effects(const std::vector<uint32_t>& w) {
     return effects;
 }
 
+// Compare complete instructions, including their operands. Report only the
+// first differing opcode pair (SSA/DCE). Zero denotes the end of a stream.
+// Identical opcodes with different operands are still a rejection.
+static bool prg_same_effects(const std::vector<uint32_t>& a,
+                             const std::vector<uint32_t>& b, char (&ops)[16]) {
+    ops[0]=0;
+    size_t i=0;
+    while (i<a.size() || i<b.size()) {
+        const uint32_t x=i<a.size() ? a[i] : 0, y=i<b.size() ? b[i] : 0;
+        const size_t len=x>>16;
+        if (x!=y || !len || len>a.size()-i || len>b.size()-i ||
+            memcmp(a.data()+i,b.data()+i,len*sizeof(uint32_t))) {
+            snprintf(ops,sizeof ops,"/%u/%u",x&65535u,y&65535u);
+            return false;
+        }
+        i+=len;
+    }
+    return true;
+}
+
 // The first SSA pass replaces local reads but can leave thousands of dead
 // stores and phi operands. Keep the validated first result as a fallback.
 // Avoid the size preset (inlining, loop unrolling) and global value numbering
 // (per-block maps) on the two exceptionally large compute programs.
 static bool prg_prune_local(spv_target_env env, spvtools::SpirvTools& validator,
-                            std::vector<uint32_t>& w, Counts& current, const char*& why) {
+                            std::vector<uint32_t>& w, Counts& current,
+                            const char*& why, char (&ops)[16]) {
     why="skip";
     if (!current.stores || !w[3] || w[3]>393216u) return false;
     try {
         spvtools::Optimizer dce(env);
         dce.RegisterPass(spvtools::CreateAggressiveDCEPass(true)); // preserve interface
+        // The entry-point interface need not list unused descriptors or SpecIds.
+        spvtools::OptimizerOptions options;
+        options.set_preserve_bindings(true);
+        options.set_preserve_spec_constants(true);
         std::vector<uint32_t> reduced;
         why="run";
-        if (!dce.Run(w.data(),w.size(),&reduced) || reduced.size()<5) return false;
+        if (!dce.Run(w.data(),w.size(),&reduced,options) || reduced.size()<5) return false;
         why="size";
         if (reduced.size()>=w.size() || reduced[3]>393216u) return false;
         why="invalid";
         if (!validator.Validate(reduced)) return false;
         Counts candidate;
         candidate.scan(reduced);
-        why="effects";
-        if (candidate.branches>current.branches || candidate.stores>current.stores ||
-            candidate.phi>current.phi || candidate.cluster!=current.cluster ||
-            candidate.atomic!=current.atomic || candidate.barrier!=current.barrier ||
-            prg_effects(w)!=prg_effects(reduced)) return false;
+        if (candidate.branches>current.branches) { why="branches"; return false; }
+        if (candidate.stores>current.stores) { why="stores"; return false; }
+        if (candidate.phi>current.phi) { why="phi"; return false; }
+        if (candidate.cluster!=current.cluster) { why="cluster"; return false; }
+        if (candidate.atomic!=current.atomic) { why="atomic"; return false; }
+        if (candidate.barrier!=current.barrier) { why="barrier"; return false; }
+        if (!prg_same_effects(prg_effects(w),prg_effects(reduced),ops)) {
+            why="effects";
+            return false;
+        }
         current=candidate;
         w.swap(reduced);
         why="ok";
@@ -198,7 +228,8 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
         // SSA may temporarily grow a module while both new Phi values
         // and obsolete stores are live. Enforce the input size after DCE.
         const char *why="skip";
-        const bool pruned=lower==3 && prg_prune_local(env,validator,out,after,why);
+        char ops[16]={};
+        const bool pruned=lower==3 && prg_prune_local(env,validator,out,after,why,ops);
         const unsigned dropped=lower==3 && !pruned ? prg_drop_write_only(validator,out,after) : 0;
         if (lower==3 && out.size()>n) return 0;
         snprintf(msg,cap,"cluster=%u lowered=%d loads=%u/%u stores=%u/%u phi=%u/%u branches=%u/%u barriers=%u/%u atomics=%u/%u",
@@ -206,8 +237,8 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
             before.phi,after.phi,before.branches,after.branches,before.barrier,after.barrier,before.atomic,after.atomic);
         if (lower==3) {
             const size_t used=strlen(msg);
-            snprintf(msg+used,cap-used," dce=%d ssaWords=%zu writeOnly=%u dceCheck=%s",
-                     int(pruned),ssaWords,dropped,why);
+            snprintf(msg+used,cap-used," dce=%d ssaWords=%zu writeOnly=%u dceCheck=%s%s",
+                     int(pruned),ssaWords,dropped,why,ops);
         }
         if (out.size()==n && !memcmp(input,out.data(),n*sizeof(uint32_t))) return 0;
         auto data=static_cast<uint32_t*>(malloc(out.size()*sizeof(uint32_t)));

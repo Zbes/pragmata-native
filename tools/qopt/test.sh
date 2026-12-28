@@ -46,7 +46,8 @@ int main(int argc, char **argv) {
         assert(after.stores>=1 && after.stores<65 && after.atomic==1);
         return 0;
     }
-    if (argc == 3 && !strcmp(argv[2],"stores")) {
+    const bool bindings=argc==3 && !strcmp(argv[2],"bindings");
+    if (bindings || (argc == 3 && !strcmp(argv[2],"stores"))) {
         Counts before,after;
         before.scan(v);
         assert(before.stores==8193 && before.branches==512 && before.atomic==1);
@@ -58,18 +59,37 @@ int main(int argc, char **argv) {
         after.scan(out);
         assert(after.stores==1 && after.atomic==1 && after.branches==512);
         auto expected=prg_effects(out);
+        char ops[16]={};
+        assert(prg_same_effects(expected,expected,ops) && !ops[0]);
+        bool binding=false,spec=false;
         bool store=false,atomic=false;
         for (size_t i=5; i<out.size(); i+=out[i]>>16) {
             unsigned op=out[i]&65535u;
+            if (op==71 && (out[i]>>16)==4) {
+                binding|=out[i+2]==33 && out[i+3]==1;
+                spec|=out[i+2]==1 && out[i+3]==42;
+            }
             if (op!=62 && op!=234) continue;
             // The guard must notice changed operands, not just instruction counts.
             out[i+(out[i]>>16)-1]^=1;
-            assert(prg_effects(out)!=expected);
+            auto changed=prg_effects(out);
+            assert(changed!=expected && !prg_same_effects(expected,changed,ops));
+            assert(!strcmp(ops,op==62 ? "/62/62" : "/234/234"));
             out[i+(out[i]>>16)-1]^=1;
+            // Omit the external store or the final atomic. Both are protected
+            // even though no direct Function store survives this fixture.
+            auto dropped=out;
+            dropped.erase(dropped.begin()+i,dropped.begin()+i+(out[i]>>16));
+            auto effects=prg_effects(dropped);
+            assert(!prg_same_effects(expected,effects,ops));
+            assert(!strcmp(ops,op==62 ? "/62/234" : "/234/0"));
+            assert(!prg_same_effects(effects,expected,ops));
+            assert(!strcmp(ops,op==62 ? "/234/62" : "/0/234"));
             store|=op==62;
             atomic|=op==234;
         }
         assert(store && atomic);
+        assert(binding==bindings && spec==bindings);
         return 0;
     }
     for (int alt : {0,1,2}) {
@@ -223,6 +243,15 @@ spirv-as --target-env vulkan1.3 "$tmp/stores.asm" -o "$tmp/stores.spv"
 spirv-val --target-env vulkan1.3 "$tmp/stores.spv"
 "$tmp/qopt" "$tmp/stores.spv" stores
 echo "PASS: Qualcomm local store stress, external store and atomic guards"
+# An entry-point interface alone need not protect an unused descriptor or
+# specialization constant. Check the full pipeline, including compaction.
+sed -e '/^OpDecorate %out Binding 0/a OpDecorate %unused DescriptorSet 0\nOpDecorate %unused Binding 1\nOpDecorate %spec SpecId 42' \
+    -e '/^%out = OpVariable/a %unused = OpVariable %pblock StorageBuffer\n%spec = OpSpecConstant %u 7' \
+    "$tmp/stores.asm" > "$tmp/bindings.asm"
+spirv-as --target-env vulkan1.3 "$tmp/bindings.asm" -o "$tmp/bindings.spv"
+spirv-val --target-env vulkan1.3 "$tmp/bindings.spv"
+"$tmp/qopt" "$tmp/bindings.spv" bindings
+echo "PASS: DCE retains unused bindings and specialization constants, identifies divergent effects"
 for op in IAdd UMax UMin BitwiseAnd BitwiseOr BitwiseXor SMin SMax; do
     sed "s/NonUniformIAdd/NonUniform$op/" cluster.spvasm > "$tmp/in.asm"
     if [[ "$op" == S* ]]; then

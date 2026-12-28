@@ -1,0 +1,96 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "CR_PASS_END, CR_GATE };",
+      "CR_PASS_END, CR_GATE, CR_MATERIAL_END, CR_512_BEGIN, CR_512_END };"
+    ],
+    [
+      "void prg_watch_dispatch(uint64_t key);",
+      "void prg_watch_dispatch(uint64_t key);\nint prg_auto_capture(void);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "static uint64_t g_draws, g_skipped, g_dispatches;",
+      "static uint64_t g_draws, g_skipped, g_dispatches;\n// Stock Adreno 830, 0.37 trace: the last visible marker preceded this\n// compute key. The next was after a 512x512 pass AND its deferred copies.\n// Always run the real work. No guest pointers, payloads or shader bytes\n// are read here. State is owned by the recording thread, like R and g_cb.\n#define PRG_MATERIAL_KEY UINT64_C(0x8ccc5ad89181ea36)\nstatic int prg_after_cs, prg_track_pass;\nstatic uint64_t prg_split_frame, prg_pending_frame;\nstatic unsigned prg_splits, prg_seen_draws;\nstatic uint64_t prg_vkey, prg_fkey;\nstatic unsigned prg_mesh, prg_indirect;\n\nstatic void prg_material_done(VkCommandBuffer cb, uint64_t key) {\n    if (!V.prg_qcom_safe || key != PRG_MATERIAL_KEY || vka_crumbs_level() < 2) return;\n    vka_crumb(cb, CR_MATERIAL_END, key);\n    if (prg_auto_capture()) {\n        prg_after_cs = 1;\n        prg_pending_frame = vka_exec_replay_frame();\n    }\n}\n\n// Consume at the existing no-pass-open split point only. Never split\n// a different frame/command buffer, a manual trace or Alternate.\nstatic int prg_take_split(void) {\n    if (!prg_after_cs) return 0;\n    prg_after_cs = 0;\n    if (!V.prg_qcom_safe || !prg_auto_capture() || vka_hung()) return 0;\n    const uint64_t frame = vka_exec_replay_frame();\n    if (prg_pending_frame != frame) return 0;\n    if (frame != prg_split_frame) { prg_split_frame = frame; prg_splits = 0; }\n    if (prg_splits >= 2) return 0;\n    ++prg_splits;\n    return 1;\n}\n\nstatic void prg_before_pass(VkCommandBuffer cb, uint32_t w, uint32_t h, uint64_t pass) {\n    prg_track_pass = V.prg_qcom_safe && w == 512 && h == 512 && vka_crumbs_level() >= 2;\n    if (!prg_track_pass) return;\n    prg_seen_draws = prg_mesh = prg_indirect = 0;\n    prg_vkey = prg_fkey = 0;\n    vka_crumb(cb, CR_512_BEGIN, pass);\n}\nstatic void prg_after_pass(VkCommandBuffer cb, uint64_t pass, unsigned colors, int depth) {\n    if (!prg_track_pass) return;\n    prg_track_pass = 0;\n    vka_crumb(cb, CR_512_END, pass);\n    static unsigned reports;\n    if (reports >= 64) return;\n    ++reports;\n    VLOG(\"PRG QCOM 512 recorded frame=%llu pass=%llu colors=%u depth=%d drawSites=%u first=%016llx/%016llx mesh=%u indirect=%u\",\n         (unsigned long long)vka_exec_replay_frame(), (unsigned long long)pass,\n         colors, depth, prg_seen_draws, (unsigned long long)prg_vkey,\n         (unsigned long long)prg_fkey, prg_mesh, prg_indirect);\n}"
+    ],
+    [
+      "void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {",
+      "void vka_draw_sub_begin(VkCommandBuffer cb, unsigned slot) {\n    prg_after_cs = 0;"
+    ],
+    [
+      "void vka_draw_cb_switch(VkCommandBuffer cb) { g_cb = cb;",
+      "void vka_draw_cb_switch(VkCommandBuffer cb) { prg_after_cs = 0; g_cb = cb;"
+    ],
+    [
+      "void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {",
+      "void vka_dispatch(vka_dstate *d, const p_dispatch *dp) {\n    prg_after_cs = 0;"
+    ],
+    [
+      "    disp_count(sh[5]->key, dp->caller, dp->ind ? 0 : (uint64_t)disp_x * (uint64_t)(dp->y > 0 ? dp->y : 0) * (uint64_t)(dp->z > 0 ? dp->z : 0));",
+      "    if (sh[5]->key == PRG_MATERIAL_KEY && (dp->ind || (disp_x && dp->y > 0 && dp->z > 0)))\n        prg_material_done(g_cb, sh[5]->key);\n    disp_count(sh[5]->key, dp->caller, dp->ind ? 0 : (uint64_t)disp_x * (uint64_t)(dp->y > 0 ? dp->y : 0) * (uint64_t)(dp->z > 0 ? dp->z : 0));"
+    ],
+    [
+      "    if (vka_ind_split()) { void vka_part_split(void); vka_part_split(); }   // DM_VK_IND_PEEK=4: the work before this pass in a part of its own (ind_peek)",
+      "    const int prg_split = prg_take_split();\n    if (prg_split || vka_ind_split()) {\n        void vka_part_split(void);\n        VkCommandBuffer prior = g_cb;\n        vka_part_split();\n        if (prg_split) VLOG(\"PRG QCOM material split frame=%llu switched=%d\",\n                            (unsigned long long)vka_exec_replay_frame(), prior != g_cb);\n        if (!g_cb || vka_hung()) return 0;\n    }"
+    ],
+    [
+      "    R.classic = 0;",
+      "    prg_before_pass(g_cb, R.area.extent.width, R.area.extent.height, vka_n_rp + 1);\n    R.classic = 0;"
+    ],
+    [
+      "    if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);",
+      "    if (R.classic) vk.vkCmdEndRenderPass(g_cb); else vk.vkCmdEndRendering(g_cb);\n    prg_after_pass(g_cb, vka_n_rp, (unsigned)R.ncolor, (int)R.df);"
+    ],
+    [
+      "    if (g_rtl_pass && rtl_room()) {   // DM_VK_RT_LOG: the draw's state",
+      "    if (prg_track_pass && !prg_seen_draws++) {\n        prg_vkey = mesh ? (sh[7] ? sh[7]->key : 0) : (sh[0] ? sh[0]->key : 0);\n        prg_fkey = sh[1] ? sh[1]->key : 0;\n        prg_mesh = !!mesh; prg_indirect = !!ind;\n    }\n    if (g_rtl_pass && rtl_room()) {   // DM_VK_RT_LOG: the draw's state"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "void vka_crumb(VkCommandBuffer cb, int kind, uint64_t key) {",
+      "int prg_auto_capture(void) { return prg_watch == 2 && g_crumb_lv >= 2; }\nvoid vka_crumb(VkCommandBuffer cb, int kind, uint64_t key) {"
+    ],
+    [
+      "    if (vka_crumbs_level() < (kind == CR_DISPATCH || kind == CR_PASS_END ? 2 : 1)) return;",
+      "    int detail = kind >= CR_MATERIAL_END;\n    if (vka_crumbs_level() < (detail || kind == CR_DISPATCH || kind == CR_PASS_END ? 2 : 1)) return;\n    const int ordered = V.prg_qcom_safe && (detail ||\n            (kind == CR_DISPATCH && key == UINT64_C(0x8ccc5ad89181ea36)));"
+    ],
+    [
+      "    vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &b1, 0, NULL, 0, NULL);",
+      "    // Keep the fill visible to the host and order subsequent GPU work after\n    // the selected marker. A host-only destination did not fence the latter.\n    VkPipelineStageFlags dst = VK_PIPELINE_STAGE_HOST_BIT;\n    if (ordered) dst |= VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;\n    vk.vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, dst, 0, 1, &b1, 0, NULL, 0, NULL);"
+    ],
+    [
+      "\"past the GPU wait for the CPU of gate\"};",
+      "\"past the GPU wait for the CPU of gate\",\n        \"after a dispatch of\", \"before 512x512 pass\", \"after 512x512 pass before copies\"};"
+    ],
+    [
+      "    if (c->kind == CR_DISPATCH) snprintf(k,",
+      "    if (c->kind == CR_DISPATCH || c->kind == CR_MATERIAL_END) snprintf(k,"
+    ],
+    [
+      "    else if (c->kind == CR_GATE) snprintf(k,",
+      "    else if (c->kind == CR_GATE || c->kind == CR_512_BEGIN || c->kind == CR_512_END) snprintf(k,"
+    ],
+    [
+      "c->kind < 6 ? kn[c->kind] : \"?\"",
+      "c->kind < sizeof kn / sizeof kn[0] ? kn[c->kind] : \"?\""
+    ],
+    [
+      "if (v >= lo && v <= g_crumb_id && v > last) last = v;",
+      "if (v % CRUMB_N == i && v >= lo && v <= g_crumb_id && v > last) last = v;"
+    ],
+    [
+      "the fault lies after the last one written",
+      "last visible marker only"
+    ],
+    [
+      "    for (uint32_t i = last > 4 ? last - 4 : 1; i <= last && last; i++) if (i >= lo) crumb_line(i == last ? \"the last written\" : \"written\", i);",
+      "    for (uint32_t d = 9; d > 0; --d) if (last >= d && last - (d - 1) >= lo) {\n        uint32_t i = last - (d - 1);\n        crumb_line(m[i % CRUMB_N] != i ? \"not visible\" : i == last ? \"the last written\" : \"written\", i);\n    }"
+    ],
+    [
+      "    for (uint32_t i = last + 1, n = 0; i <= g_crumb_id && n < 24; i++, n++) crumb_line(m[i % CRUMB_N] == i ? \"written out of order\" : \"not reached\", i);",
+      "    for (uint32_t i = last ? last + 1 : lo, n = 0; i && i <= g_crumb_id && n < 24; i++, n++)\n        crumb_line(m[i % CRUMB_N] == i ? \"visible\" : \"not visible\", i);"
+    ]
+  ]
+}
