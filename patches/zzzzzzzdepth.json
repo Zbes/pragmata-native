@@ -1,0 +1,58 @@
+{
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "    int on, classic; VkRect2D area;",
+      "    int on, classic, prg_depth; VkRect2D area;"
+    ],
+    [
+      "    int classic = vka_classic_rp();",
+      "    int prg_match = 0, prg_alt = 0;\n    if (V.prg_qcom_safe && !n && dp && fsc && fsc->sh && fsc->sh[0] && fsc->sh[1] &&\n        !fsc->status && !d->rast_discard && fsc->lay && fsc->d_mut && !fsc->sh[0]->memu) {\n        vka_shader *const *pair = fsc->sh;\n        prg_match = prg_depth_match(V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY &&\n                    V.props.vendorID == 0x5143u, pair[0]->key, pair[1]->key,\n                    pair[2] || pair[3] || pair[4] || pair[6] || pair[7], n, R.df,\n                    R.samples, R.area.extent.width, R.area.extent.height);\n        if (prg_match) {\n            const char *alt = getenv(\"DM_PRG_QCOM_ALT\");\n            prg_alt = alt && !strcmp(alt, \"1\");\n        }\n    }\n    int classic = vka_classic_rp();"
+    ],
+    [
+      "    if ((store_none.ds || store_none.color) && !classic && !g_inst_on) {",
+      "    R.prg_depth = prg_depth_plan(prg_match, classic, prg_alt, V.imageless, V.gpl, R.area_cut);\n    if (R.prg_depth == PRG_CLASSIC) classic = 1;\n    if ((store_none.ds || store_none.color) && !classic && !g_inst_on) {"
+    ],
+    [
+      "        if (fb) {\n            VkRenderPassAttachmentBeginInfo ab = {VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO, NULL, na, views};",
+      "        if (R.prg_depth == PRG_CLASSIC) {\n            // Probe the exact PSO before recording any classic pass command.\n            // Do not set fsc->status: descriptors still need their normal bind.\n            if (fb) {\n                vka_gkey probe;\n                build_gkey(&probe, fsc->d_mut, fsc->sh, 0, fsc->topo);\n                if (!vka_gfx_pipeline(fsc->sh, fsc->lay, &probe)) fb = VK_NULL_HANDLE;\n            }\n            if (!fb) R.prg_depth = PRG_DYNAMIC;\n        }\n        if (fb) {\n            VkRenderPassAttachmentBeginInfo ab = {VK_STRUCTURE_TYPE_RENDER_PASS_ATTACHMENT_BEGIN_INFO, NULL, na, views};"
+    ],
+    [
+      "    if (!R.classic) vk.vkCmdBeginRendering(g_cb, &ri);",
+      "    if (prg_match) {\n        static unsigned reports;\n        if (reports < 12) {\n            ++reports;\n            VLOG(\"PRG QCOM depth pass frame=%llu pass=%llu size=%ux%u plan=%d classic=%d imageless=%d alt=%d layers=%u load=%d stencil=%d lateClears=%d\",\n                 (unsigned long long)vka_exec_replay_frame(), (unsigned long long)(vka_n_rp + 1),\n                 aw, ah, R.prg_depth, R.classic, (int)V.imageless, prg_alt, layers,\n                 (int)dp->loadOp, sp ? (int)sp->loadOp : -1, nlate);\n        }\n    }\n    if (!R.classic) vk.vkCmdBeginRendering(g_cb, &ri);"
+    ],
+    [
+      "    k->ncolor = (uint8_t)R.ncolor; k->samples = (uint8_t)R.samples; k->dfmt = R.df; k->sfmt = R.sf;",
+      "    k->ncolor = (uint8_t)R.ncolor; k->samples = (uint8_t)R.samples; k->dfmt = R.df; k->sfmt = R.sf;\n    // Every pipeline used inside the scoped classic pass must agree with it.\n    k->prg_depth = R.prg_depth == PRG_CLASSIC ? PRG_CLASSIC :\n        R.prg_depth == PRG_LATE && !mesh && sh[0] && sh[1] &&\n        prg_depth_pair(sh[0]->key, sh[1]->key) ? PRG_LATE : PRG_DYNAMIC;"
+    ],
+    [
+      "    if (g_sets_dry) { g_dry_pool = any_pool; return 1; }   // DM_VK_INSTANCE: the writes only (sets_push binds them)",
+      "    if (R.prg_depth && bp == VK_PIPELINE_BIND_POINT_GRAPHICS && sh[0] && sh[1] &&\n        prg_depth_pair(sh[0]->key, sh[1]->key)) {\n        // Never replace a comparison sampler with a color placeholder. Reissue\n        // all original writes for this draw instead of reusing an earlier push.\n        if (lay->push && !V.db_on) g_pd[0].n = 0;\n        static unsigned reports;\n        if (reports < 12) {\n            ++reports;\n            unsigned missing = 0;\n            for (uint32_t i = 0; i < g_w.n; ++i) {\n                const VkWriteDescriptorSet *w = &g_w.w[i];\n                if (w->pImageInfo && w->descriptorType != VK_DESCRIPTOR_TYPE_SAMPLER &&\n                    !w->pImageInfo->imageView) ++missing;\n            }\n            VLOG(\"PRG QCOM depth bind pass=%llu push=%d pool=%d writes=%u nullImages=%u\",\n                 (unsigned long long)vka_n_rp, (int)lay->push, any_pool, (unsigned)g_w.n, missing);\n        }\n    }\n    if (g_sets_dry) { g_dry_pool = any_pool; return 1; }   // DM_VK_INSTANCE: the writes only (sets_push binds them)"
+    ]
+  ],
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "#include \"vka_gkey.h\"   // vka_gkey:",
+      "#include \"prg_qdepth.h\"\n#include \"vka_gkey.h\"   // vka_gkey:"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_gkey.h": [
+    [
+      "    uint64_t tex_u[5], tex_s[5];",
+      "    uint32_t prg_depth;               // former 4-byte ARM64 padding. Zero on the normal path.\n    uint64_t tex_u[5], tex_s[5];"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "        if (fs) mod = vka_shader_pfb_pick(mod, k->a2c, k->alpha_func);",
+      "        if (fs) {\n            VkShaderModule normal = vka_shader_pfb_pick(mod, k->a2c, k->alpha_func);\n            if (V.prg_qcom_safe && k->prg_depth == PRG_LATE && !mesh && sh[0] &&\n                prg_depth_pair(sh[0]->key, s->key)) {\n                // Select the original late-depth twin only if one already\n                // exists. Do not change alpha-to-coverage or the pool feedback.\n                mod = vka_shader_pfb_pick(mod, 1, k->alpha_func);\n                VLOG(\"PRG QCOM depth late twin changed=%d\", mod != normal);\n            } else mod = normal;\n        }"
+    ],
+    [
+      "    P->ci = (VkGraphicsPipelineCreateInfo){VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .pNext = vka_classic_rp() ? P->ri.pNext : &P->ri,",
+      "    const int prg_compat = V.prg_qcom_safe && k->prg_depth == PRG_CLASSIC;\n    const int use_classic = prg_compat || vka_classic_rp();\n    P->ci = (VkGraphicsPipelineCreateInfo){VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .pNext = use_classic ? P->ri.pNext : &P->ri,"
+    ],
+    [
+      "    if (vka_classic_rp()) { P->ci.renderPass = vka_rp_compat(P->cf, k->ncolor, (VkFormat)k->dfmt, (VkFormat)k->sfmt, k->samples); P->ci.subpass = 0; }",
+      "    if (use_classic) {\n        P->ci.renderPass = vka_rp_compat(P->cf, k->ncolor, (VkFormat)k->dfmt, (VkFormat)k->sfmt, k->samples);\n        if (prg_compat && !P->ci.renderPass) return 0;\n        P->ci.subpass = 0;\n    }"
+    ]
+  ]
+}

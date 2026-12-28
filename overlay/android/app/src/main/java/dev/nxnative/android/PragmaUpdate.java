@@ -136,9 +136,8 @@ final class PragmaUpdate {
             try { task.run(); }
             catch (Exception ex) {
                 if (apk != null) apk.delete();
-                String why = installing ? l("설치 프로그램을 열지 못했어요.","Could not start installation.")
-                        : ex instanceof Invalid ? l("업데이트 파일 검증에 실패했어요. 설치하지 않았어요.","Update verification failed. Nothing was installed.")
-                        : l("GitHub 연결과 저장 공간을 확인해 주세요.","Check your GitHub connection and available storage.");
+                if (gone()) return;
+                String why = failure(ex, downloading, installing);
                 post(() -> offer(why, l("다시 시도","Retry"), this::checking));
             } finally {
                 if (gone() && apk != null) apk.delete();
@@ -146,6 +145,43 @@ final class PragmaUpdate {
         },"prg-update").start();
     }
     private static final class Invalid extends IOException {}
+    private static final class HttpFailure extends IOException {
+        final int status;
+        final boolean limited;
+        HttpFailure(int status, HttpsURLConnection c) {
+            this.status = status;
+            // A plain 403 can also be an access denial.
+            limited = status == 429 || (status == 403 &&
+                    ("0".equals(c.getHeaderField("X-RateLimit-Remaining")) || c.getHeaderField("Retry-After") != null));
+        }
+    }
+    private String failure(Exception ex, boolean downloading, boolean installing) {
+        HttpFailure http = ex instanceof HttpFailure ? (HttpFailure)ex : null;
+        String code = http != null ? "HTTP_" + http.status + (http.limited ? "_LIMIT" : "")
+                : ex instanceof Invalid ? "VERIFY"
+                : ex instanceof java.net.UnknownHostException ? "DNS"
+                : ex instanceof java.net.SocketTimeoutException ? "TIMEOUT"
+                : ex instanceof javax.net.ssl.SSLException ? "TLS"
+                : ex instanceof java.net.SocketException ? "SOCKET"
+                : ex instanceof org.json.JSONException ? "RESPONSE"
+                : ex instanceof IOException ? "IO" : "OTHER";
+        // Never log exception text, response bodies, headers or signed download URLs.
+        android.util.Log.w("nxupdate", (installing ? "install " : downloading ? "download " : "check ") + code);
+        if (installing) return l("설치 프로그램을 열지 못했어요.","Could not start installation.");
+        if (ex instanceof Invalid) return l("업데이트 파일 검증에 실패했어요. 설치하지 않았어요.","Update verification failed. Nothing was installed.");
+        if (http != null) {
+            String status = " (HTTP " + http.status + ")";
+            if (http.limited) return l("GitHub 요청 한도에 도달했어요. 잠시 후 다시 시도해 주세요.",
+                    "GitHub rate limit reached. Please try again later.") + status;
+            if (http.status == 403) return l("GitHub에서 요청을 거부했어요. 잠시 후 다시 시도해 주세요.",
+                    "GitHub denied the request. Please try again later.") + status;
+            return l("GitHub에서 요청을 처리하지 못했어요.","GitHub could not process the request.") + status;
+        }
+        if (!downloading && ex instanceof IOException)
+            return l("GitHub에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.","Could not reach GitHub. Check your internet connection.");
+        if (!downloading) return l("업데이트 정보를 확인하지 못했어요.","Could not read the update details.");
+        return l("GitHub 연결과 저장 공간을 확인해 주세요.","Check your GitHub connection and available storage.");
+    }
     private HttpsURLConnection connect(String url, boolean binary) throws IOException {
         URL u = new URL(url);
         for (int i=0;i<4;i++) {
@@ -162,9 +198,10 @@ final class PragmaUpdate {
             try {
                 int code = c.getResponseCode();
                 if (code == 200) return c;
+                if (code < 100 || code > 599) throw new IOException();
                 String next = c.getHeaderField("Location");
                 if (!binary || next==null || (code!=301 && code!=302 && code!=303 && code!=307 && code!=308))
-                    throw new IOException("HTTP " + code);
+                    throw new HttpFailure(code, c);
                 u = new URL(u, next);
                 if (!Policy.redirect(u)) throw new Invalid();
             } catch (IOException | RuntimeException e) { c.disconnect(); throw e; }
