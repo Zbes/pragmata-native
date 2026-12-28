@@ -14,6 +14,10 @@ jobs:
         run: |
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Check only the public endpoint used by the previous version.
+          curl -sS --connect-timeout 10 --max-time 20 -A 'PRAGMATA-Android/0.37' -H 'Accept: application/vnd.github+json' -D /tmp/public.headers https://api.github.com/repos/Zbes/pragmata-native/releases/latest -o /tmp/live.json || true
+          grep -Ei '^(HTTP/|x-ratelimit-|retry-after:)' /tmp/public.headers || true
+          jq -r '.tag_name // "no tag"' /tmp/live.json || true
           test -c /dev/kvm
           if ! test -w /dev/kvm; then sudo -n setfacl -m "u:$USER:rw" /dev/kvm; fi
           image="system-images;android-34;google_apis;x86_64"
@@ -49,7 +53,7 @@ jobs:
           adb shell settings put system accelerometer_rotation 0
           adb shell wm user-rotation lock 0
           adb shell setprop debug.hwui.renderer skiagl
-          sleep 38
+          sleep 50
           adb logcat -G 12M || true
           curl --retry 4 --retry-all-errors --max-time 180 -fsSL https://github.com/Zbes/pragmata-native/releases/download/0.37/pragmata-android-0.37.apk -o /tmp/previous.apk
           echo 'dc8509af5299e60ecc8eb490659afe289f9df61fdc905b00ba1b82e3bb924ced  /tmp/previous.apk' | sha256sum -c -
