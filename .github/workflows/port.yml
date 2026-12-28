@@ -1,65 +1,23 @@
-name: Verify PRAGMATA Android 0.39
+name: Test PRAGMATA Android in-app update
 on:
   push:
     branches: [ci-pragmata-0.39]
 permissions:
   contents: read
 jobs:
-  apk:
+  install:
     if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/cache/restore@v4
-        with:
-          key: prg-c807dbfc48d6dfa81a0abef57b953ee86249ed30-52231605920-1
-          path: out
-          fail-on-cache-miss: true
-      - name: Verify offline signed app identity and Android SDK version
-        run: |
-          set -euo pipefail
-          echo '58d96d624ce6a46614216654da064ee3e0b434a71bc3f76b3c0b33647a4252ff  out/port.bin' | sha256sum -c -
-          bt="$ANDROID_HOME/build-tools/36.0.0"
-          mkdir delivery
-          apk=delivery/pragmata-android-0.39.apk
-          javac -cp "$bt/lib/apksigner.jar" -d /tmp/offline ci/OfflineApk.java
-          java -cp "$bt/lib/apksigner.jar:/tmp/offline" OfflineApk ci/port.pem out/port.bin "$apk" ci/port.sig
-          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee /tmp/cert
-          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
-          "$bt/aapt" dump badging "$apk" > /tmp/id
-          grep -F "package: name='dev.pragmata.zbes' versionCode='39' versionName='0.39'" /tmp/id
-          "$bt/aapt" dump permissions "$apk" > /tmp/permissions
-          grep -F "android.permission.REQUEST_INSTALL_PACKAGES" /tmp/permissions
-          grep -F "android.permission.INTERNET" /tmp/permissions
-          "$bt/zipalign" -P 16 -c 4 "$apk"
-          python3 - <<'PY'
-          from zipfile import ZipFile
-          with ZipFile('out/port.bin') as a, ZipFile('delivery/pragmata-android-0.39.apk') as b:
-              assert a.namelist()==b.namelist()
-              for n in a.namelist(): assert a.read(n)==b.read(n),n
-              native = b''.join(b.read(n) for n in b.namelist() if n.startswith('lib/arm64-v8a/libnx') and n.endswith('.so'))
-              for key in (b'DM_PRG_FULL_HD', b'DM_PRG_SOURCE_HEIGHT', b'DM_PRG_QCOM_SAFE', b'[PRG-HD] present', b'[PRG-HD] evaluated', b'[PRG-HD] source request', b'[PRG-HD] 720p packed', b'PRG QCOM SAFE compute end', b'[PRG-VRS]', b'[PRG-FG] Lite', b'[PRG-CS] request=', b'PRG QCOM SAFE select', b'PRG QCOM SAFE rewrite', b'wave64-full', b'PRG QCOM SAFE address math', b'PRG QCOM SAFE write map unavailable', b'PRG QCOM fault snapshot', b'PRG QCOM depth pass frame=', b'PRG QCOM depth bind pass=', b'PRG QCOM depth late twin changed=', b'PRG QCOM material split frame=', b'PRG QCOM 512 recorded frame=', b'after 512x512 pass before copies', b'PRG QCOM sparse CPU refresh:', b'PRG QCOM GPU trace: first material', b'PRG QCOM SAFE compute failed key=', b'PRG QCOM SAFE software mapping', b'PRG QCOM SAFE large key=', b'PRG QCOM SAFE retry end', b'PRG QCOM GMEM physical=', b'PRG QCOM SAFE robust=', b'PRG QCOM SAFE compile begin', b'PRG QCOM SAFE cluster stage=', b'PRG QCOM SAFE retry', b'[PRG-CACHE] exit checkpoint', b'prg_spv_rewrite',b'[PRG-CS] prewarm:', b'DM_PRG_FLOW', b'Native FG waiting for motion'):
-                  assert key in native, key
-              assert b'writeOnly=' in b.read('lib/arm64-v8a/libprg_spv.so')
-              assert b'prg_spv_rewrite' in b.read('lib/arm64-v8a/libprg_spv.so')
-              for name in ('SPIRV-Tools', 'SPIRV-Headers'): assert len(b.read('assets/prg-licenses/'+name+'.txt')) > 100
-              dex = b''.join(b.read(n) for n in b.namelist() if n.endswith('.dex'))
-              for key in (b'DM_PRG_FULL_HD', b'DM_PRG_SOURCE_HEIGHT', b'DM_PRG_QCOM_SAFE', b'DM_PRG_RE_SHADOW_RES', b'DM_PRG_RE_MESH_LOD_PCT', b'DM_PRG_FLOW=', b'prg_gsr_fg', b'hd540',b'DM_PRG_TURNIP_CS', b'DM_PRG_QCOM_ALT=1', b'vk_pso_async', b'https://api.github.com/repos/Zbes/pragmata-native/releases/latest', b'c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8'):
-                  assert key in dex,key
-              assert b'Banana Native ' not in dex
-              assert b'PRAGMATA Android' in dex and b'pragma_hud_strip' in dex
-              print('PASS: PRAGMATA build tag and HUD setting')
-          print('PASS: every packaged file matches the tested unsigned input')
-          print('PASS: HD scene, display and Qualcomm mode included in both DEX and native ARM64 code')
-          PY
-          (cd delivery && sha256sum pragmata-android-0.39.apk | tee SHA256SUMS)
       - name: Test the signed release on Android 14
         run: |
           set -eu
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Check only the public endpoint used by the previous version.
+          curl -sS --connect-timeout 10 --max-time 20 -A 'PRAGMATA-Android/0.38' -H 'Accept: application/vnd.github+json' -D /tmp/public.headers https://api.github.com/repos/Zbes/pragmata-native/releases/latest -o /tmp/live.json || true
+          grep -Ei '^(HTTP/|x-ratelimit-|retry-after:)' /tmp/public.headers || true
+          jq -r '.tag_name // "no tag"' /tmp/live.json || true
           test -c /dev/kvm
           if ! test -w /dev/kvm; then sudo -n setfacl -m "u:$USER:rw" /dev/kvm; fi
           image="system-images;android-34;google_apis;x86_64"
@@ -95,21 +53,190 @@ jobs:
           adb shell settings put system accelerometer_rotation 0
           adb shell wm user-rotation lock 0
           adb shell setprop debug.hwui.renderer skiagl
-          sleep 38
+          sleep 50
           adb logcat -G 12M || true
           curl --retry 4 --retry-all-errors --max-time 180 -fsSL https://github.com/Zbes/pragmata-native/releases/download/0.38/pragmata-android-0.38.apk -o /tmp/previous.apk
           echo 'fbfc1bb9716f24dd21b7d120c8e7855245a3c58cad2a5adda07265f6191c96c0  /tmp/previous.apk' | sha256sum -c -
-          if ! timeout 600 python3 -u tools/smoke.py delivery/pragmata-android-0.39.apk /tmp/previous.apk ||
-             ! timeout 260 python3 -u tools/drive_smoke.py; then
-            timeout 12 adb logcat -d | grep -E 'ANR in|FATAL EXCEPTION|AndroidRuntime|DocumentsUI|DocumentsProvider|dev.pragmata|Choreographer|avc: denied' | tail -65 || true
-            timeout 6 adb shell dumpsys activity lastanr | head -25 || true
-            timeout 6 adb shell dumpsys activity top | grep -Ei 'ACTIVITY|dev.pragmata|mStopped' | tail -16 || true
-            timeout 10 adb logcat -b crash -d || true
+          cat >/tmp/update.py <<'PY'
+          """Smoke-test a fresh Android 14 AVD. No game or storage permission required."""
+          import re
+          import struct
+          import subprocess
+          import sys
+          import time
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          PKG = "dev.pragmata.zbes"
+          MAIN = PKG + "/dev.nxnative.android.MainActivity"
+          DUMP = "/data/local/tmp/pragmata-smoke.xml"
+          PICK = "게임 파일 선택"
+
+
+          def adb(*args, timeout=15, binary=False):
+              p = subprocess.run(["adb", *args], capture_output=True, timeout=timeout, check=True)
+              return p.stdout if binary else p.stdout.decode("utf-8", "replace").strip()
+
+
+          def sh(*args, timeout=15):
+              return adb("shell", *args, timeout=timeout)
+
+
+          def start():
+              output = sh("am", "start", "-W", "-n", MAIN, timeout=45)
+              if "Status: ok" not in output:
+                  raise RuntimeError(output)
+
+
+          def screen(name, portrait=False):
+              png = adb("exec-out", "screencap", "-p", binary=True)
+              assert png.startswith(b"\x89PNG\r\n\x1a\n")
+              w, h = struct.unpack(">II", png[16:24])
+              assert (h > w) == portrait, (name, w, h)
+              Path("/tmp", name + ".png").write_bytes(png)
+
+
+          def wait(*labels, portrait=False):
+              last = ""
+              for _ in range(12):
+                  time.sleep(0.4)
+                  try:
+                      result = sh("uiautomator", "dump", DUMP, timeout=10)
+                      if "dumped to" not in result.lower():
+                          last = result
+                          continue
+                      root = ET.fromstring(adb("exec-out", "cat", DUMP, binary=True))
+                  except (ET.ParseError, subprocess.SubprocessError) as e:
+                      last = str(e)
+                      continue
+                  points = {}
+                  for n in root.iter("node"):
+                      if n.get("package") != PKG:
+                          continue
+                      box = re.findall(r"-?\d+", n.get("bounds", ""))
+                      if len(box) != 4:
+                          continue
+                      x, y, u, v = map(int, box)
+                      if u <= x or v <= y:
+                          continue
+                      for key in ("text", "content-desc"):
+                          value = n.get(key, "").strip()
+                          if value:
+                              # The last column mirrors the active setting as a read-only heading.
+                              # Keep the earlier control in the center column.
+                              points.setdefault(value, ((x + u) // 2, (y + v) // 2))
+                  rotation = root.get("rotation")
+                  if all(label in points for label in labels) and rotation in (None, "0" if portrait else "1"):
+                      return points
+                  if not points:
+                      focus = sh("dumpsys","window")
+                      if "Application Not Responding: com.google.android.apps.nexuslauncher" in focus:
+                          print("Waiting for the Android system launcher to finish booting")
+                          for node in root.iter("node"):
+                              if node.get("text")=="Close app" and node.get("package")=="android":
+                                  x,y,u,v = map(int,re.findall(r"\d+",node.get("bounds")))
+                                  sh("input","tap",str((x+u)//2),str((y+v)//2))
+                                  break
+                          time.sleep(3)
+                  last = (rotation, list(points)[:55])
+              raise RuntimeError(f"Expected {labels}, last UI: {last}")
+
+
+          def tap(ui, label):
+              x, y = ui[label]
+              sh("input", "tap", str(x), str(y))
+
+
+          def check_picker():
+              for _ in range(15):
+                  time.sleep(0.4)
+                  windows = sh("dumpsys", "window")
+                  activities = sh("dumpsys", "activity", "activities")
+                  focus = next((s for s in windows.splitlines() if "mCurrentFocus=" in s), "")
+                  if "/" not in focus:
+                      focus = next((s for s in activities.splitlines()
+                                    if "topResumedActivity=" in s or "mResumedActivity:" in s), "")
+                  if "/" not in focus or PKG in focus:
+                      continue
+                  if "android.intent.action.OPEN_DOCUMENT" in activities or "documentsui" in focus.lower():
+                      print("PASS: Android document picker opened", focus.strip())
+                      return
+              raise RuntimeError("No focused document picker: " + focus)
+
+
+          sh("wm", "dismiss-keyguard")
+          sh("wm", "user-rotation", "lock", "1")
+
+          # This runs only on a fresh Actions emulator. Only allow installs by the verified previous version.
+          assert sh("getprop","ro.kernel.qemu") == "1"
+          assert "Success" in adb("install", "-t", "/tmp/previous.apk",timeout=150)
+          assert "versionName=0.38" in sh("dumpsys","package",PKG)
+          uid=sh("pm","list","packages","-U",PKG)
+          sh("appops","set",PKG,"REQUEST_INSTALL_PACKAGES","allow")
+          start()
+          tap(wait("30 FPS", "원작 540p", PICK), "30 FPS")
+          tap(wait("40 FPS","시스템"),"시스템")
+          tap(wait("업데이트 확인","데이터"),"업데이트 확인")
+          for i in range(4):
+              ui=wait("앱 업데이트")
+              if "다운로드" in ui: break
+              if "다시 시도" in ui:
+                  time.sleep(6)
+                  tap(ui,"다시 시도")
+              else:
+                  time.sleep(4)
+          if "다운로드" not in ui: raise RuntimeError(("expected 0.39 from public releases",list(ui)))
+          assert any("0.38" in t and "0.39" in t for t in ui)
+          screen('offer')
+          tap(ui,"다운로드")
+          print("PASS: installed 0.38 offered the public 0.39 update")
+          for i in range(4):
+              try:
+                  ui=wait("앱 업데이트","설치")
+                  break
+              except RuntimeError:
+                  if i==3: raise
+          print("PASS: 0.38 downloaded 0.39, accepted hash, signer, package, version")
+          screen('verified')
+          tap(ui,"설치")
+          # Only act on the system installer dialog in this empty test environment.
+          labels=[]
+          for i in range(25):
+              time.sleep(1)
+              try:
+                  sh("uiautomator","dump",DUMP,timeout=10)
+                  root=ET.fromstring(adb("exec-out","cat",DUMP,binary=True))
+              except (ET.ParseError,subprocess.SubprocessError):
+                  continue
+              labels=[(x.get("package"),x.get("text")) for x in root.iter("node") if x.get("text")]
+              button=next((x for x in root.iter("node") if x.get("package") in ("com.google.android.packageinstaller","com.android.packageinstaller","com.google.android.permissioncontroller","com.android.permissioncontroller")
+                           and x.get("text","").strip().lower() in ("update","업데이트") and x.get("enabled")=="true"),None)
+              if button is None: continue
+              Path('/tmp/confirm.png').write_bytes(adb("exec-out","screencap","-p",binary=True))
+              if not any("PRAGMATA" in t.upper() for _,t in labels): raise RuntimeError(labels)
+              x,y,u,v=map(int,re.findall(r"\d+",button.get("bounds")))
+              sh("input","tap",str((x+u)//2),str((y+v)//2))
+              break
+          else:
+              raise RuntimeError(("missing installer confirmation",labels))
+          for i in range(60):
+              time.sleep(1)
+              if "versionName=0.39" in sh("dumpsys","package",PKG): break
+          else: raise RuntimeError("0.39 not installed")
+          assert uid==sh("pm","list","packages","-U",PKG)
+          sh("am","force-stop",PKG)
+          start()
+          wait("40 FPS",PICK,"시스템")
+          screen('updated')
+          print("PASS: Android 14 installed public 0.39 via 0.38 updater and kept UID and 40 FPS")
+
+          PY
+          if ! timeout 520 python3 -u /tmp/update.py; then
+            timeout 10 adb logcat -d | grep -E 'nxupdate|AndroidRuntime|dev.pragmata.zbes|FATAL EXCEPTION' | tail -36 || true
             timeout 6 adb shell dumpsys window | grep mCurrentFocus || true
-            timeout 10 adb exec-out screencap -p >/tmp/failure.png || true
+            timeout 12 adb exec-out screencap -p >/tmp/failure.png || true
             exit 1
           fi
-          adb logcat -d | grep -E 'Displayed dev.pragmata|ANR in dev.pragmata|am_anr.*dev.pragmata|FATAL EXCEPTION' | tail -20 || true
       - name: Inspect emulator screens (no game files)
         if: always()
         run: |
@@ -159,9 +286,4 @@ jobs:
               }
           }
           JAVA
-          java -Djava.awt.headless=true /tmp/Preview.java home elite duet gsr1 litefg detail hudv hudh lang system update data portrait failure
-      - uses: actions/upload-artifact@v4
-        with:
-          name: verified-pragmata-0.39
-          path: delivery
-          retention-days: 10
+          java -Djava.awt.headless=true /tmp/Preview.java offer verified confirm updated failure
