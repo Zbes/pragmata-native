@@ -1,0 +1,8 @@
+{
+  "dm/gfx/nvn/hle_nvn.c": [
+    [
+      "NVN(nvnMemoryPoolFinalize, void, NVNmemoryPool *p) { pthread_rwlock_wrlock(&g_pl_use);",
+      "// PRG: Replay may still resolve software aliases into this physical pool.\n#if defined(__ANDROID__) && !PLAT_APPLE\nextern int prg_vp_soft(void) __attribute__((weak));\n#endif\nNVN(nvnMemoryPoolFinalize, void, NVNmemoryPool *p) {\n#if defined(__ANDROID__) && !PLAT_APPLE\n    // Wait before taking any pool lock or invalidating the software page table.\n    // The backend still handles GPU retirement when it releases the storage.\n    const pool_t *prg_pool = (const pool_t *)p;\n    if (prg_pool->mem && prg_pool->size && (prg_pool->flags & NVN_MEMORY_POOL_FLAGS_PHYSICAL) &&\n        !(prg_pool->flags & NVN_MEMORY_POOL_FLAGS_VIRTUAL) && prg_vp_soft && prg_vp_soft())\n        mtl_worker_drain();\n#endif\n    pthread_rwlock_wrlock(&g_pl_use);"
+    ]
+  ]
+}

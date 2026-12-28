@@ -1,0 +1,18 @@
+{
+  "dm/gfx/vk_android/vka_shader.c": [
+    [
+      "static int psb_ptr_chain_enabled(void) {",
+      "static int psb_ptr_chain_enabled(void) {\n    // Both offset folding and late material reads require this predicate.\n    // Preserve the translator's address calculations and ordering on stock\n    // Qualcomm. A custom driver must not inherit this compatibility policy.\n    if (V.prg_qcom_safe) {\n        static _Atomic unsigned noted;\n        if (!atomic_load_explicit(&noted, memory_order_relaxed) &&\n            !atomic_exchange_explicit(&noted, 1u, memory_order_relaxed))\n            VLOG(\"PRG QCOM SAFE address math: original offsets, eager material reads\");\n        return 0;\n    }"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "    const char *read_path = g_pc_path;",
+      "    if (V.prg_qcom_safe && g_pc_path[0]) {\n        // Avoid reusing pre-0.36 driver binaries. Preserve the earlier files\n        // for rollback, and keep the independent list of shader keys.\n        const char *alt = getenv(\"DM_PRG_QCOM_ALT\");\n        const char *tag = (alt && !strcmp(alt, \"1\")) ? \".q36a\" : \".q36\";\n        if (strlen(g_pc_path) + strlen(tag) < sizeof g_pc_path)\n            astra_evolution_suffix(g_pc_path, sizeof g_pc_path, tag);\n        else g_pc_path[0] = 0;\n        seed[0] = prev_seed[0] = 0;\n    }\n    const char *read_path = g_pc_path;"
+    ],
+    [
+      "    VkComputePipelineCreateInfo retry = *ci;",
+      "    // On 0.35 both retries returned -13 and took 5.97 seconds together.\n    // Keep the flag change only for deliberately requested diagnostics.\n    const char *alt = getenv(\"DM_PRG_QCOM_ALT\");\n    if (!alt || strcmp(alt, \"1\")) {\n        VLOG(\"PRG QCOM SAFE compute failed key=%016llx result=%d retry=off\",\n             (unsigned long long)cs->key, (int)first);\n        return first;\n    }\n    VkComputePipelineCreateInfo retry = *ci;"
+    ]
+  ]
+}

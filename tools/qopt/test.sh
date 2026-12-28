@@ -15,6 +15,31 @@ int main(int argc, char **argv) {
     f.read(reinterpret_cast<char*>(v.data()),bytes); assert(f);
     std::vector<uint32_t> original=v;
     char msg[256]; size_t n=0; uint32_t *result=nullptr;
+    if (argc == 3 && !strcmp(argv[2],"stores")) {
+        Counts before,after;
+        before.scan(v);
+        assert(before.stores==8193 && before.branches==512 && before.atomic==1);
+        int r=prg_spv_rewrite(v.data(),v.size(),3,0,&result,&n,msg,sizeof msg);
+        std::cerr<<"store stress: "<<r<<" "<<msg<<" words="<<v.size()<<"->"<<n<<"\n";
+        assert(r==1 && result && n<v.size() && v==original && strstr(msg,"dce=1"));
+        std::vector<uint32_t> out(result,result+n); free(result);
+        after.scan(out);
+        assert(after.stores==1 && after.atomic==1 && after.branches==512);
+        auto expected=prg_effects(out);
+        bool store=false,atomic=false;
+        for (size_t i=5; i<out.size(); i+=out[i]>>16) {
+            unsigned op=out[i]&65535u;
+            if (op!=62 && op!=234) continue;
+            // The guard must notice changed operands, not just instruction counts.
+            out[i+(out[i]>>16)-1]^=1;
+            assert(prg_effects(out)!=expected);
+            out[i+(out[i]>>16)-1]^=1;
+            store|=op==62;
+            atomic|=op==234;
+        }
+        assert(store && atomic);
+        return 0;
+    }
     for (int alt : {0,1,2}) {
         int r=prg_spv_rewrite(v.data(),v.size(),alt==2?2:1,alt==1,&result,&n,msg,sizeof msg);
         std::cerr<<r<<" "<<msg<<"\n";
@@ -57,6 +82,44 @@ int main(int argc, char **argv) {
 }
 CPP
 g++ -std=c++17 -O2 -I. "$tmp/test.cpp" -lSPIRV-Tools-opt -lSPIRV-Tools -lpthread -o "$tmp/qopt"
+# A long chain of dynamic diamonds. Every path writes eight locals. Their
+# merged values feed one storage-buffer store and one observable atomic.
+python3 - <<'PY' > "$tmp/stores.asm"
+from pathlib import Path
+prefix=Path("cluster.spvasm").read_text().split("%main = OpFunction")[0]
+print("\n".join(line for line in prefix.splitlines() if "OpCapability Group" not in line))
+print("""%bool = OpTypeBool
+%ptr = OpTypePointer Function %u
+%device = OpConstant %u 1
+%main = OpFunction %void None %fn
+%entry = OpLabel""")
+for k in range(8):
+    print(f"%var{k} = OpVariable %ptr Function")
+print("%idx = OpLoad %u %local")
+cur="%idx"
+for i in range(512):
+    print(f"%cond{i} = OpINotEqual %bool {cur} %zero")
+    print(f"OpSelectionMerge %join{i} None")
+    print(f"OpBranchConditional %cond{i} %left{i} %right{i}")
+    for label,other in (("left", "%idx"), ("right", "%scope")):
+        print(f"%{label}{i} = OpLabel")
+        for k in range(8):
+            print(f"OpStore %var{k} {other}")
+        print(f"OpBranch %join{i}")
+    print(f"%join{i} = OpLabel")
+    for k in range(8):
+        print(f"%x{i}_{k} = OpLoad %u %var{k}")
+        print(f"%v{i}_{k} = OpIAdd %u {cur} %x{i}_{k}")
+        cur=f"%v{i}_{k}"
+print("%target = OpAccessChain %pout %out %zero %idx")
+print(f"OpStore %target {cur}")
+print(f"%atomic = OpAtomicIAdd %u %target %device %zero {cur}")
+print("OpReturn\nOpFunctionEnd")
+PY
+spirv-as --target-env vulkan1.3 "$tmp/stores.asm" -o "$tmp/stores.spv"
+spirv-val --target-env vulkan1.3 "$tmp/stores.spv"
+"$tmp/qopt" "$tmp/stores.spv" stores
+echo "PASS: Qualcomm local store stress, external store and atomic guards"
 for op in IAdd UMax UMin BitwiseAnd BitwiseOr BitwiseXor SMin SMax; do
     sed "s/NonUniformIAdd/NonUniform$op/" cluster.spvasm > "$tmp/in.asm"
     if [[ "$op" == S* ]]; then

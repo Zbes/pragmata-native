@@ -22,6 +22,10 @@ assert '#include "../vk_android/prg_sparse_gmem.h"' in nvn
 assert "VBC.mg == mg && prg_vb_epoch == vp" in draw and "prg_vb_epoch = vp;" in draw
 assert "prg_gpu_range(ind, 12, b, o)" in (vk / "vka_exec.c").read_text(encoding="utf8")
 
+tex = (vk / "vka_tex.c").read_text(encoding="utf8")
+assert draw.index("if (!gmem_map(&recorded))") < draw.index("gmem_log(bi, snapshot)")
+assert "if (snapshot) *bi = recorded" in draw
+assert "prg_map_entry(c->recorded" in tex and "prg_drop_map(prg_log_map[i]);" in tex
 test = r"""
 #include <assert.h>
 #include <pthread.h>
@@ -81,6 +85,7 @@ test += block(hdr, "static inline int prg_gpu_range(")
 test += block(hdr, "static inline uint64_t prg_gpu_run(")
 test += block(draw, "static uint64_t prg_vp_epoch(void) {")
 test += r"""
+#include "prg_write_map.h"
 #define PTR(x) ((uint8_t *)(uintptr_t)(x))
 #define SPAN(i, l, h, d) assert(lo[i] == (l) && hi[i] == (h) && bda[i] == (d))
 int main(void) {
@@ -123,6 +128,14 @@ int main(void) {
     V.prg_qcom_safe = 1;
     assert(prg_vp_epoch() == 5 && gmem_map(&bi) && builds == 2 && table[0][3] == 0xdead);
     assert(table[2][0] == 0x200000 && table[2][2] + 0x200000 == 0x501000);
+    prg_write_map *cache = NULL;
+    prg_write_map *prev = prg_keep_map(&cache, table, prg_map_serial);
+    assert(prev && prev->count == 5 && prev->refs == 2);
+    uint64_t ra, rb;
+    assert(prg_map_entry(prev, 2, &ra, &rb) && ra == 0x200000 && rb == 0x202000);
+    assert(!prg_map_entry(prev, 0, &ra, &rb) && !prg_map_entry(prev, 6, &ra, &rb));
+    assert(prg_keep_map(&cache, table, prg_map_serial) == prev && prev->refs == 3);
+    prg_drop_map(prev);
     assert(prg_gpu_run(0x200004, 0x3000, &buf, &off) == 0x1ffc && off == 0x1004 && buf == 7);
     assert(!prg_gpu_range(0x201ff0, 32, &buf, &off));
     assert(!prg_gpu_range(UINT64_MAX-1, 4, &buf, &off));
@@ -133,6 +146,17 @@ int main(void) {
     assert(prg_gpu_run(0x200000, 0x2000, &buf, &off) == 0x1000);
     atomic_store(&prg_soft_active, 0);
     assert(gmem_map(&bi) && builds == 4 && table[2][0] == UINT64_MAX);
+    // Replace the scratch allocation before completing the original log.
+    prg_write_map *next = prg_keep_map(&cache, table, prg_map_serial + 1);
+    assert(next && next != prev && next->count == 1 && prev->refs == 1);
+    assert(!prg_map_entry(next, 2, &ra, &rb));
+    assert(prg_map_entry(prev, 2, &ra, &rb) && ra == 0x200000 && rb == 0x202000);
+    table[1][1] = table[1][0];
+    assert(!prg_keep_map(&cache, table, prg_map_serial + 2));
+    assert(!prg_keep_map(&cache, NULL, 1) && cache == next && next->refs == 2);
+    prg_drop_map(prev);
+    prg_drop_map(next);
+    prg_drop_map(cache);
     (void)prg_vb_epoch;
 
     // A 64 KiB head crosses two buffers, including a gap in physical coverage.
@@ -177,4 +201,4 @@ with tempfile.TemporaryDirectory() as td:
         subprocess.run([cc, "-std=gnu11", "-O2", "-Wall", "-Werror", "-pthread",
                         "-I", vk, src, *(["-static"] if run else []), "-o", exe], check=True)
         subprocess.run([*run, exe], check=True)
-        print(f"PASS: {cc} sparse GMEM merge, split, capacity, fallback and memo invalidation")
+        print(f"PASS: {cc} sparse GMEM, invalidation, delayed bitmap and snapshot lifetime")

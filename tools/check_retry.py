@@ -17,12 +17,18 @@ assert body.index("r = vk.vkCreateComputePipelines(V.dev, cache, 1, &ci, NULL, &
     "if (r == VK_ERROR_UNKNOWN) r = prg_q_retry_compute(r, cs, &ci, &p, prewarm, async);"
 )
 
+shader = (vk / "vka_shader.c").read_text(encoding="utf8")
+psb = shader[shader.index("static int psb_ptr_chain_enabled(void) {"):shader.index("static int mat_defer_enabled(void) {")]
+assert psb.index("if (V.prg_qcom_safe)") < psb.index("return 0;") < psb.index('VKA_ENV("DM_VK_PSB_PTR_CHAIN"')
+assert shader.count("!psb_ptr_chain_enabled()") == 2
+assert pso.index('".q36a" : ".q36"') < pso.index("seed[0] = prev_seed[0] = 0;") < pso.index("const char *read_path = g_pc_path;")
 test = r"""
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan_core.h>
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "vka_shlib.h"
 typedef struct {
@@ -81,6 +87,13 @@ int main(void) {
         ci.flags = k ? VK_PIPELINE_CREATE_DISPATCH_BASE_BIT | VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT : 0;
         VkComputePipelineCreateInfo before;
         memcpy(&before, &ci, sizeof ci);
+        out = VK_NULL_HANDLE; calls=0; messages=0;
+        unsetenv("DM_PRG_QCOM_ALT");
+        assert(prg_q_retry_compute(first,&cs,&ci,&out,0,0) == first);
+        assert(!calls && messages==1 && !out && strstr(log_lines[0],"retry=off"));
+        setenv("DM_PRG_QCOM_ALT","0",1);
+        assert(prg_q_retry_compute(first,&cs,&ci,&out,0,0) == first && !calls && !out);
+        setenv("DM_PRG_QCOM_ALT","1",1);
         VkResult results[] = {VK_SUCCESS, VK_ERROR_UNKNOWN, VK_ERROR_DEVICE_LOST};
         for (int i=0; i<3; ++i) {
             outcome = results[i]; calls=0; messages=0; out=VK_NULL_HANDLE;
@@ -125,4 +138,4 @@ with tempfile.TemporaryDirectory() as td:
                         "-I", dm / "third_party/vulkan-headers/include", "-I", vk, src,
                         *(["-static"] if run else []), "-o", exe], check=True)
         subprocess.run([*run, exe], check=True)
-        print(f"PASS: {cc} two stock Qualcomm compute retries, first-result guards and preserved stage")
+        print(f"PASS: {cc} standard mode no retry, diagnostic-only compute retries, first-result guards and preserved stage")

@@ -1,0 +1,60 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "int vka_tex_gml_take(VkDescriptorBufferInfo *bi);",
+      "int prg_tex_gml_take(VkDescriptorBufferInfo *bi, const void *table, uint64_t serial);\nint vka_tex_gml_take(VkDescriptorBufferInfo *bi);"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "static uint64_t prg_gm_epoch, prg_vb_epoch;",
+      "static uint64_t prg_gm_epoch, prg_vb_epoch, prg_map_serial;"
+    ],
+    [
+      "    prg_gm_epoch = vp;",
+      "    prg_gm_epoch = vp;\n    if (vp && !++prg_map_serial) ++prg_map_serial;"
+    ],
+    [
+      "static int gmem_log(VkDescriptorBufferInfo *bi) {\n    if (vka_tex_gml_take(bi)) return 1;",
+      "static int gmem_log(VkDescriptorBufferInfo *bi, int snapshot) {\n    if (snapshot ? prg_tex_gml_take(bi, g_gm.s.ptr, prg_map_serial) : vka_tex_gml_take(bi)) return 1;"
+    ],
+    [
+      "static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const vka_res *r, int n, int pool, c0_at *c0) {",
+      "static int stage_writes(const vka_dstate *d, int st, const vka_shader *sh, const vka_res *r, int n, int pool, c0_at *c0) {\n    // Descriptor order is not fixed. Bind exactly the same table for the\n    // shader and its bitmap, even if a placement changes between writes.\n    VkDescriptorBufferInfo recorded = {0};\n    int snapshot = 0;\n    if (V.prg_qcom_safe && prg_vp_epoch() && !(vka_shader_lib_differs() & VKA_ABI_LOG_PAGES)) {\n        int have_map = 0, have_log = 0;\n        for (int i = 0; i < n; ++i) {\n            have_map |= r[i].what == VKA_R_GMEM_MAP;\n            have_log |= r[i].what == VKA_R_GMEM_LOG;\n        }\n        if (have_log && have_map) {\n            if (!gmem_map(&recorded)) return 0;\n            snapshot = 1;\n        }\n    }"
+    ],
+    [
+      "case VKA_R_GMEM_MAP: ok = gmem_map(bi); break;\n            case VKA_R_GMEM_LOG: ok = gmem_log(bi); break;",
+      "case VKA_R_GMEM_MAP: if (snapshot) *bi = recorded; else ok = gmem_map(bi); break;\n            case VKA_R_GMEM_LOG: ok = gmem_log(bi, snapshot); break;"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_tex.c": [
+    [
+      "enum { GML_N = 256 };",
+      "#include \"prg_write_map.h\"\nenum { GML_N = 256 };\nstatic prg_write_map *prg_recent, *prg_log_map[GML_N];"
+    ],
+    [
+      "int vka_tex_gml_take(VkDescriptorBufferInfo *bi) {",
+      "int vka_tex_gml_take(VkDescriptorBufferInfo *bi) { return prg_tex_gml_take(bi, NULL, 0); }\nint prg_tex_gml_take(VkDescriptorBufferInfo *bi, const void *table, uint64_t serial) {"
+    ],
+    [
+      "        g_gml[i].used = 1; g_gml[i].fence = 0;",
+      "        if (table && !(prg_log_map[i] = prg_keep_map(&prg_recent, table, serial))) {\n            pthread_mutex_unlock(&g_tmu);\n            VRED_ONCE(\"PRG QCOM SAFE write map unavailable: using untracked log\");\n            return 0;\n        }\n        g_gml[i].used = 1; g_gml[i].fence = 0;"
+    ],
+    [
+      "int nchunks; } gml_ctx;",
+      "int nchunks; const prg_write_map *recorded; } gml_ctx;"
+    ],
+    [
+      "    if (c->nchunks < 0) c->nchunks = vka_mem_chunks(c->lo, c->hi, c->bda, DMSH_GMEM_MAP_ENTRIES - 1);\n    if (k - 1 >= c->nchunks) return;\n    uint64_t a = c->lo[k - 1], b = c->hi[k - 1];",
+      "    uint64_t a, b;\n    if (c->recorded) {\n        if (!prg_map_entry(c->recorded, k, &a, &b)) return;\n    } else {\n        if (c->nchunks < 0) c->nchunks = vka_mem_chunks(c->lo, c->hi, c->bda, DMSH_GMEM_MAP_ENTRIES - 1);\n        if (k < 1 || k > c->nchunks) return;\n        a = c->lo[k - 1]; b = c->hi[k - 1];\n    }"
+    ],
+    [
+      "        c.fence = g_gml[i].fence;",
+      "        c.fence = g_gml[i].fence;\n        c.recorded = prg_log_map[i];"
+    ],
+    [
+      "        g_gml[i].used = 0;",
+      "        if (c.recorded) {\n            prg_drop_map(prg_log_map[i]);\n            prg_log_map[i] = NULL;\n            c.recorded = NULL;\n        }\n        g_gml[i].used = 0;"
+    ]
+  ]
+}

@@ -19,19 +19,31 @@ static int prg_q_large(const vka_shader *s) {
 
 #if defined(__ANDROID__)
 #include "prg_qload.h"
+static void prg_q_base(uint32_t **words, size_t *bytes);
 static void prg_q_simplify(const vka_shader *s, uint32_t **w, size_t *bytes) {
     if (!prg_q_large(s) || !s->lib || !s->lib->h || s->lib->differs || !*w ||
         (*bytes & 3) || V.props.apiVersion < VK_API_VERSION_1_3) return;
     const char *alt = getenv("DM_PRG_QCOM_ALT");
-    if (alt && !strcmp(alt, "1")) return; // keep original for the diagnostic run
+    const int diagnostic = alt && !strcmp(alt, "1");
     pthread_once(&prg_load_once, prg_q_load);
     if (!prg_rewrite) return;
     size_t n = *bytes / 4, count = 0;
     uint32_t *out = NULL;
     char msg[256] = "";
-    const int r = prg_rewrite(*w, n, 3, 0, &out, &count, msg, sizeof msg);
-    VLOG("PRG QCOM SAFE large key=%016llx status=%d words=%zu->%zu %s",
-         (unsigned long long)s->key, r, n, count, msg);
+    // Alternate: try retaining structured branches and 32-bit address pairs
+    // on a private copy. The same optimizer validates the input and output.
+    uint32_t *trial = NULL;
+    size_t trial_bytes = *bytes;
+    if (diagnostic && n >= 5 && n <= 393216u) {
+        trial = malloc(trial_bytes);
+        if (!trial) return;
+        memcpy(trial, *w, trial_bytes);
+        prg_q_base(&trial, &trial_bytes);
+    }
+    const int r = prg_rewrite(trial ? trial : *w, trial_bytes / 4, 3, 0, &out, &count, msg, sizeof msg);
+    free(trial);
+    VLOG("PRG QCOM SAFE large key=%016llx status=%d words=%zu->%zu mode=%s %s",
+         (unsigned long long)s->key, r, n, count, diagnostic ? "structured" : "standard", msg);
     if (r != 1 || !out || count < 5 || count > n) { free(out); return; }
     free(*w); *w = out; *bytes = count * 4;
 }
@@ -90,7 +102,7 @@ static int prg_q_variant(const vka_shader *s) {
 }
 
 // The base module is also made when an LDS variant exists. Only change the
-// temporary heap copy, never the installed library or a second shader key.
+// temporary heap copy, never the installed library. Large keys only use this in Alternate.
 static void prg_q_base(uint32_t **words, size_t *bytes) {
     uint32_t *w = *words;
     size_t n = *bytes / 4;

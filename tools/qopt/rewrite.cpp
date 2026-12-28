@@ -25,6 +25,57 @@ struct Counts {
     }
 };
 
+// Compare the validated SSA module with the DCE result before any further ID
+// renumbering. Only plain, direct Function stores can disappear. Keep every
+// other store (including aliased, volatile, physical and workgroup stores),
+// binding, execution mode, image write, atomic, barrier and call byte-for-byte.
+static std::vector<uint32_t> prg_effects(const std::vector<uint32_t>& w) {
+    std::vector<unsigned char> local(w[3]);
+    std::vector<uint32_t> effects;
+    for (size_t i=5; i<w.size(); i+=w[i]>>16) {
+        const uint32_t *p=&w[i];
+        const unsigned op=*p&65535u, len=*p>>16;
+        if (op==59 && p[3]==7) local[p[2]]=1; // OpVariable Function
+        if (op==62 && len==3 && local[p[1]]) continue;
+        if (op==14 || op==15 || op==16 || op==331 || op==57 ||
+            (op==71 && (p[2]==33 || p[2]==34)) || // Binding / DescriptorSet
+            (op==61 && len>4 && (p[4]&1u)) || // volatile load
+            (op>=62 && op<=64) || op==99 || op==224 || op==225 ||
+            (op>=227 && op<=242) || op==318 || op==319 ||
+            op==5614 || op==5615 || op==6035)
+            effects.insert(effects.end(),p,p+len);
+    }
+    return effects;
+}
+
+// The first SSA pass replaces local reads but can leave thousands of dead
+// stores and phi operands. Keep the validated first result as a fallback.
+// Avoid the size preset (inlining, loop unrolling) and global value numbering
+// (per-block maps) on the two exceptionally large compute programs.
+static bool prg_prune_local(spv_target_env env, spvtools::SpirvTools& validator,
+                            std::vector<uint32_t>& w, Counts& current) {
+    if (!current.stores || !w[3] || w[3]>393216u) return false;
+    try {
+        spvtools::Optimizer dce(env);
+        dce.RegisterPass(spvtools::CreateAggressiveDCEPass(true)); // preserve interface
+        std::vector<uint32_t> reduced;
+        if (!dce.Run(w.data(),w.size(),&reduced) || reduced.size()<5 ||
+            reduced.size()>=w.size() || reduced[3]>393216u ||
+            !validator.Validate(reduced)) return false;
+        Counts candidate;
+        candidate.scan(reduced);
+        if (candidate.branches>current.branches || candidate.stores>current.stores ||
+            candidate.phi>current.phi || candidate.cluster!=current.cluster ||
+            candidate.atomic!=current.atomic || candidate.barrier!=current.barrier ||
+            prg_effects(w)!=prg_effects(reduced)) return false;
+        current=candidate;
+        w.swap(reduced);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 // Mode 2 only lowers unsupported 32-lane clusters. Optimizer passes are key-specific.
 // Return a malloc-owned copy only after validation. Retain the original on any error.
 extern "C" __attribute__((visibility("default")))
@@ -81,11 +132,20 @@ int prg_spv_rewrite(const uint32_t* input, size_t n, int lower, int alternate,
             if (!opt.Run(v.data(),v.size(),&out) || !validator.Validate(out)) return -4;
         }
         after.scan(out);
+        if (lower==3 && (after.branches != before.branches || out.size()>393216u)) return 0;
+        if ((lower && after.cluster) || after.barrier!=before.barrier || after.atomic!=before.atomic) return -5;
+        const size_t ssaWords=out.size();
+        // SSA may temporarily grow a module while both new Phi values
+        // and obsolete stores are live. Enforce the input size after DCE.
+        const bool pruned=lower==3 && prg_prune_local(env,validator,out,after);
+        if (lower==3 && out.size()>n) return 0;
         snprintf(msg,cap,"cluster=%u lowered=%d loads=%u/%u stores=%u/%u phi=%u/%u branches=%u/%u barriers=%u/%u atomics=%u/%u",
             before.cluster,changed?changed-1:0,before.loads,after.loads,before.stores,after.stores,
             before.phi,after.phi,before.branches,after.branches,before.barrier,after.barrier,before.atomic,after.atomic);
-        if (lower==3 && (after.branches != before.branches || out.size()>n)) return 0;
-        if ((lower && after.cluster) || after.barrier!=before.barrier || after.atomic!=before.atomic) return -5;
+        if (lower==3) {
+            const size_t used=strlen(msg);
+            snprintf(msg+used,cap-used," dce=%d ssaWords=%zu",int(pruned),ssaWords);
+        }
         if (out.size()==n && !memcmp(input,out.data(),n*sizeof(uint32_t))) return 0;
         auto data=static_cast<uint32_t*>(malloc(out.size()*sizeof(uint32_t)));
         if (!data) return -6;

@@ -59,6 +59,8 @@ jobs:
           python3 tools/check_softmap.py runtime
           python3 tools/check_gmem.py runtime
           python3 tools/check_retry.py runtime
+          python3 tools/check_fault.py runtime
+          python3 tools/check_life.py runtime
           python3 tools/check_protect.py runtime
           bash tools/qopt/test.sh
           bash tools/qopt/sources.sh
@@ -89,7 +91,7 @@ jobs:
         if: startsWith(github.ref, 'refs/heads/candidate/')
         run: |
           set -eu
-          dir="$RUNNER_TEMP/source/pragmata-android-0.35"
+          dir="$RUNNER_TEMP/source/pragmata-android-0.36"
           mkdir -p "$dir/runtime" source
           git archive HEAD | tar -xf - -C "$dir"
           tar --exclude=.git -C runtime -cf - . | tar -C "$dir/runtime" -xf -
@@ -98,8 +100,8 @@ jobs:
           test -f "$dir/runtime/dm/gfx/vk_android/vka_bind.c"
           test -f "$dir/runtime/android/ondevice/build.sh"
           test -z "$(find "$dir" \( -name .git -o -name '*.nsp' -o -name '*.nup' -o -name '*.keys' -o -name '*.apk' -o -name '*.jks' -o -name '*.pfx' \) -print -quit)"
-          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.35-source.tar.gz pragmata-android-0.35
-          (cd source && sha256sum pragmata-android-0.35-source.tar.gz)
+          tar -C "$RUNNER_TEMP/source" -czf source/pragmata-android-0.36-source.tar.gz pragmata-android-0.36
+          (cd source && sha256sum pragmata-android-0.36-source.tar.gz)
           echo "PASS: complete source package with pinned runtime"
       - name: Build ARM64 runtime and native packer
         if: ${{ !cancelled() }}
@@ -107,7 +109,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/heads/candidate/')
         with:
-          name: pragmata-source-0.35
+          name: pragmata-source-0.36
           path: source
           retention-days: 10
           compression-level: 0

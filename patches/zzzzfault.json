@@ -1,0 +1,20 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "int vka_mem_chunks(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max);   // the placed segments by address (guest range and device address); the count",
+      "void prg_fault_ranges(uint32_t count, const VkDeviceFaultAddressInfoEXT *faults);\nint vka_mem_chunks(uint64_t *lo, uint64_t *hi, uint64_t *bda, int max);   // the placed segments by address (guest range and device address); the count"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_mem.c": [
+    [
+      "// Diagnostics (DM_VK_NANSCAN): the segment holding addr and its neighbours",
+      "// PRG fault coverage. A post-loss snapshot, not proof of ownership at submit.\n// Compare only the reported point to currently placed guest ranges and their\n// buffer device addresses. No virtual pool traversal, guest reads or Vulkan calls.\ntypedef struct {\n    uint64_t distance, span, offset;\n    const char *where;\n    int fd, mapped;\n} prg_near;\n\nstatic void prg_nearest(prg_near *best, const seg_t *s, uint64_t base, uint64_t point) {\n    uint64_t size = s->hi - s->lo;\n    if (!size || size - 1 > UINT64_MAX - base) return;\n    uint64_t d = 0, offset = 0;\n    const char *where = \"inside\";\n    if (point < base) { where = \"before\"; d = base - point; }\n    else if (point - base >= size) { where = \"after\"; d = point - base - (size - 1); }\n    else offset = point - base;\n    if (!best->where || d < best->distance)\n        *best = (prg_near){d, size, offset, where, s->fd_alias != 0, s->cpu_mapped != 0};\n}\n\nvoid prg_fault_ranges(uint32_t count, const VkDeviceFaultAddressInfoEXT *faults) {\n    if (!V.prg_qcom_safe || V.driver_id != VK_DRIVER_ID_QUALCOMM_PROPRIETARY ||\n        V.props.vendorID != 0x5143u || !faults || !count) return;\n    // The fault reporter owns a fixed 32-element array. Never wait for a\n    // placement on this error path, and always drop the lock before logging.\n    prg_near nearest[32][2] = {0};\n    if (count > 32) count = 32;\n    if (pthread_rwlock_tryrdlock(&g_rw)) {\n        VLOG(\"PRG QCOM fault coverage unavailable: segment table busy\");\n        return;\n    }\n    uint64_t gen = vka_mem_gen();\n    int segments = g_nsg;\n    for (uint32_t j = 0; j < count; ++j) {\n        if (faults[j].addressType != VK_DEVICE_FAULT_ADDRESS_TYPE_READ_INVALID_EXT &&\n            faults[j].addressType != VK_DEVICE_FAULT_ADDRESS_TYPE_WRITE_INVALID_EXT) continue;\n        uint64_t a = faults[j].reportedAddress;\n        for (int i = 0; i < segments; ++i) {\n            const seg_t *s = &g_sg[i];\n            if (s->lo >= s->hi) continue;\n            prg_nearest(&nearest[j][0], s, s->lo, a);\n            if (s->bda) prg_nearest(&nearest[j][1], s, s->bda, a);\n        }\n    }\n    pthread_rwlock_unlock(&g_rw);\n    VLOG(\"PRG QCOM fault snapshot: %d placed segments generation=%llu (reported point only)\",\n         segments, (unsigned long long)gen);\n    for (uint32_t j = 0; j < count; ++j) {\n        if (faults[j].addressType != VK_DEVICE_FAULT_ADDRESS_TYPE_READ_INVALID_EXT &&\n            faults[j].addressType != VK_DEVICE_FAULT_ADDRESS_TYPE_WRITE_INVALID_EXT) continue;\n        for (int k = 0; k < 2; ++k) {\n            const prg_near *p = &nearest[j][k];\n            VLOG(\"PRG QCOM fault #%u %s=%s nearestByte=%llu span=%llu offset=%llu fd=%d mapped=%d\",\n                 j + 1, k ? \"bda\" : \"guest\", p->where ? p->where : \"none\",\n                 (unsigned long long)p->distance, (unsigned long long)p->span,\n                 (unsigned long long)p->offset, p->fd, p->mapped);\n        }\n    }\n}\n// End PRG fault coverage.\n\n// Diagnostics (DM_VK_NANSCAN): the segment holding addr and its neighbours"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_dev.c": [
+    [
+      "    for (uint32_t i = 0; i < n.vendorInfoCount; i++)",
+      "    prg_fault_ranges(n.addressInfoCount, ai);\n    for (uint32_t i = 0; i < n.vendorInfoCount; i++)"
+    ]
+  ]
+}
