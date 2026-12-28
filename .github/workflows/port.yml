@@ -1,0 +1,110 @@
+name: Publish PRAGMATA Android 0.39
+on:
+  push:
+    branches: [build-0.39]
+    paths: ['.github/workflows/port.yml']
+permissions: {}
+jobs:
+  release:
+    if: github.repository == 'Zbes/pragmata-native' && github.actor == 'Zbes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-pragmata-0.39
+          run-id: 52232328665
+          github-token: ${{ github.token }}
+          path: delivery
+      - uses: actions/download-artifact@v4
+        with:
+          name: pragmata-source-0.39
+          run-id: 52231580499
+          github-token: ${{ github.token }}
+          path: delivery
+      - name: Check signer, app identity and source archive
+        run: |
+          set -eu
+          cd delivery
+          echo '0b61903aebe1465459eec1c97f4ab23d62eb003b93ee3af8270f9dd228bd188e  pragmata-android-0.39.apk' | sha256sum -c -
+          echo '24319aa329591d8fa12f7a04312dce97dcb4d3941e12d03777e50e72e42dd322  pragmata-android-0.39-source.tar.gz' | sha256sum -c -
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs pragmata-android-0.39.apk | tee /tmp/cert
+          grep -Fx 'Signer #1 certificate SHA-256 digest: c724e3c909b265915649d71355ebc268d2ed82d5972c6e3eab3a401f8412efd8' /tmp/cert
+          "$bt/aapt" dump badging pragmata-android-0.39.apk >/tmp/app
+          grep -F "package: name='dev.pragmata.zbes' versionCode='39' versionName='0.39'" /tmp/app
+          tar -tzf pragmata-android-0.39-source.tar.gz > /tmp/source
+          grep -Fx 'pragmata-android-0.39/runtime/android/app/src/main/java/dev/nxnative/android/PragmaHome.java' /tmp/source
+      - name: Publish the same APK and complete source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Zbes/pragmata-native
+        run: |
+          set -euo pipefail
+          base=repos/Zbes/pragmata-native
+          test "$(gh api "$base/git/ref/heads/main" --jq .object.sha)" = 'a1946661dffb64da2e22a3707ef72df6f7b7dce9'
+          test "$(gh api "$base/git/ref/heads/release/0.39" --jq .object.sha)" = 'a1946661dffb64da2e22a3707ef72df6f7b7dce9'
+          test "$(gh api "$base/actions/runs/52232328665" --jq .head_sha)" = 'fb7ba6e2b1bae6aa261b0a7bcfa112c8799517c6'
+          test "$(gh api "$base/actions/runs/52232328665" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/runs/52231580499" --jq .head_sha)" = 'a1946661dffb64da2e22a3707ef72df6f7b7dce9'
+          test "$(gh api "$base/actions/runs/52231580499" --jq .conclusion)" = success
+          test "$(gh api "$base/actions/artifacts/18025750653" --jq .digest)" = 'sha256:fd3ddfa90e4485e3744300feb772a6982041647be53b015a9331203a5d362d9f'
+          test "$(gh api "$base/actions/artifacts/18023639779" --jq .digest)" = 'sha256:f80b8bfd84e578d4716942680a6d35290c01c94723be6068e6b39412cac0bdbb'
+          test "$(gh api "$base/releases/latest" --jq .tag_name)" = "0.38"
+          gh api "$base/tags?per_page=100" | jq -e 'all(.[]; .name != "0.39")'
+          cat >/tmp/notes.md <<'NOTES'
+          **[PRAGMATA Android 0.39 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.39/pragmata-android-0.39.apk)** · [사용 방법](https://github.com/Zbes/pragmata-native/blob/0.39/README.md) · [통합 소스](https://github.com/Zbes/pragmata-native/releases/download/0.39/pragmata-android-0.39-source.tar.gz)
+
+          Android 13 이상 ARM64 기기용입니다. 게임과 준비 작업을 마친 뒤 0.34~0.38에서 **시스템 → 업데이트 확인 → 다운로드 → 설치**를 선택하세요. 이전 버전에는 APK를 직접 덮어 설치할 수 있습니다. 기존 앱과 데이터를 유지하세요.
+
+          ### 퀄컴 드라이버의 깊이 렌더링
+
+          0.38에서 앞선 계산 작업의 완료를 확인했습니다. 그다음 512×512 깊이 렌더링의 시작 직전까지 기록됐고 종료 표시는 남지 않았습니다. 0.34~0.38의 시스템 드라이버 충돌 로그 5개에서 마지막으로 생성된 그래픽 파이프라인은 모두 같은 셰이더 조합이었습니다. 이 조합이 충돌 원인인지, 앞에서 실패한 두 계산 셰이더의 영향이 있는지는 아직 확인 중입니다.
+
+          - **기본 변환**은 해당 셰이더 조합과 깊이 형식이 일치할 때 전용 Vulkan 렌더 패스와 파이프라인을 먼저 준비합니다. 준비에 실패하면 기존 동적 렌더링을 유지합니다. 기존 그리기 명령은 그대로 실행하도록 했습니다.
+          - **대체 변환**은 동적 렌더링을 유지합니다. 드라이버가 전용 패스를 지원하지 않을 때에도 이 방식을 사용합니다. 깊이 검사를 나중에 하는 셰이더 버전이 이미 준비된 경우에만 그 버전을 선택합니다.
+          - 문제 구간에서 그래픽 리소스를 다시 연결하고 선택한 경로와 빈 이미지 연결 수를 기록합니다. Turnip과 기본 540p → 1080p 설정은 유지합니다.
+          - 앱 업데이트 중 GitHub의 요청 한도와 접근 거부를 구분해 안내합니다. URL과 파일 경로를 제외한 오류 분류를 로그에 남깁니다.
+
+          ### Y700에서 확인하는 방법
+
+          1. **그래픽 → GPU 드라이버 → 시스템**, **세부 조정 → 퀄컴 호환 모드 → 기본 변환**을 선택합니다.
+          2. 같은 저장 지점에서 텍스처가 채워지는지, 로딩 후 직접 조작할 수 있는지 확인합니다. 종료되면 기본 변환 로그를 먼저 보낸 뒤 대체 변환으로 비교해 주세요.
+          3. 문제가 반복되면 다른 드라이버로 바꾸기 전에 **데이터 → Google Drive로 로그 전송**으로 기록을 남겨 주세요. 같은 문서에 다시 전송하면 이전 기록이 덮어써집니다. 계속 플레이하려면 기존에 작동한 Turnip을 사용할 수 있습니다.
+
+          ### 검증 범위
+
+          ARM64 빌드, 깊이 렌더링 경로 선택과 파이프라인 캐시 구분 검사, 합성 SPIR-V 셰이더 검증, Android 14 가상 기기에서 0.38 덮어 설치와 새 설치를 확인했습니다. 실제 게임 로딩, 화질과 FPS는 실기 확인이 필요합니다. 게임 파일, 키, 펌웨어, 외부 NPU 모델과 Lossless.dll은 포함하지 않습니다.
+
+          ### English
+
+          On stock Qualcomm, use Standard first. The last visible GPU marker in the 0.38 report preceded a depth pass. For the matching shader pair, Standard preflights a compatible classic render pass and pipeline. Failure keeps dynamic rendering. Alternate retains dynamic rendering and selects the late-test shader twin if available. Both paths retain the draw. Turnip and the 540p profile are unchanged. The two compute pipeline failures and Y700 device loss remain under investigation. The updater distinguishes rate limits from denied access. Update in place from 0.34–0.38 via **System → Check for updates**.
+
+          [Build and licenses](https://github.com/Zbes/pragmata-native/blob/0.39/BUILDING.md) · [Android Lab](https://github.com/KintsugiVK/pragmata-android-lab) · [PRAGMATA Native](https://github.com/huseyinzol07/pragmata-native) · [Elden Native](https://github.com/0xm3trix/elden-native)
+          NOTES
+          gh release create 0.39 delivery/pragmata-android-0.39.apk delivery/pragmata-android-0.39-source.tar.gz --target a1946661dffb64da2e22a3707ef72df6f7b7dce9 --title 'PRAGMATA Android 0.39' --notes-file /tmp/notes.md --latest
+      - name: Verify public downloads, source tag, hash and original icon
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in {1..15}; do
+            if gh api repos/Zbes/pragmata-native/releases/latest >/tmp/latest && jq -e '.tag_name=="0.39" and .draft==false and .prerelease==false and (.assets|length==2) and all(.assets[]; .state=="uploaded")' /tmp/latest; then break; fi
+            sleep 4
+          done
+          jq -e '.tag_name=="0.39" and .draft==false and .prerelease==false and ([.assets[].digest]|sort)==(["sha256:0b61903aebe1465459eec1c97f4ab23d62eb003b93ee3af8270f9dd228bd188e","sha256:24319aa329591d8fa12f7a04312dce97dcb4d3941e12d03777e50e72e42dd322"]|sort)' /tmp/latest
+          test "$(gh api repos/Zbes/pragmata-native/git/ref/tags/0.39 --jq .object.sha)" = 'a1946661dffb64da2e22a3707ef72df6f7b7dce9'
+          root=https://github.com/Zbes/pragmata-native/releases/download/0.39
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.39.apk" -o /tmp/public.apk
+          curl -fLsS --retry 4 --retry-all-errors --max-time 180 "$root/pragmata-android-0.39-source.tar.gz" -o /tmp/public.tar.gz
+          echo '0b61903aebe1465459eec1c97f4ab23d62eb003b93ee3af8270f9dd228bd188e  /tmp/public.apk' | sha256sum -c -
+          echo '24319aa329591d8fa12f7a04312dce97dcb4d3941e12d03777e50e72e42dd322  /tmp/public.tar.gz' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,hashlib
+          with zipfile.ZipFile('/tmp/public.apk') as z:
+              assert any(n.endswith('.webp') and hashlib.sha256(z.read(n)).hexdigest()=='b15c39fdcf0e93323ebea28f4d439752ad165c87b6cdad3daf05df5ba6712bde' for n in z.namelist())
+          PY
+          echo "PASS: public downloads, source tag, APK and supplied icon"
