@@ -68,13 +68,13 @@ bash gradlew --no-daemon --max-workers=3 --console=plain \
     -PnxCommon=true -PnxLsfg=true -PnxFsr4Npu=false -PnxPackEngine=native \
     -PnxPackStage="$stage" -PnxPython="$(command -v python3)" \
     -PnxAppId=dev.pragmata.zbes -PnxLabel='PRAGMATA Android' \
-    -PnxVersion=0.39 -PnxVersionCode=39 assembleRelease
+    -PnxVersion=0.40 -PnxVersionCode=40 assembleRelease
 shopt -s nullglob
 files=(build/outputs/apk/release/*-unsigned.apk)
 [[ ${#files[@]} == 1 ]] || { echo 'Expected one unsigned release APK' >&2; exit 1; }
 bt="$ANDROID_HOME/build-tools/36.0.0"
 "$bt/aapt" dump badging "${files[0]}" > "$work/badging"
-grep -F "package: name='dev.pragmata.zbes' versionCode='39' versionName='0.39'" "$work/badging"
+grep -F "package: name='dev.pragmata.zbes' versionCode='40' versionName='0.40'" "$work/badging"
 grep -F "application-label:'PRAGMATA Android'" "$work/badging"
 if grep -q 'application-debuggable' "$work/badging"; then echo 'Release must not be debuggable' >&2; exit 1; fi
 python3 - "${files[0]}" <<'PY'

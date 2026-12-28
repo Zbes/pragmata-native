@@ -1,27 +1,30 @@
-# PRAGMATA Android · 0.39
+# PRAGMATA Android · 0.40
 
-[안드로이드 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.39/pragmata-android-0.39.apk) · [릴리즈 노트](https://github.com/Zbes/pragmata-native/releases/tag/0.39) · [빌드와 검증](BUILDING.md) · [English](#english)
+[안드로이드 APK 다운로드](https://github.com/Zbes/pragmata-native/releases/download/0.40/pragmata-android-0.40.apk) · [릴리즈 노트](https://github.com/Zbes/pragmata-native/releases/tag/0.40) · [빌드와 검증](BUILDING.md) · [English](#english)
 
 개인 소유의 게임 파일을 안드로이드 기기에서 준비하고 실행하는 비공식 앱입니다. APK에는 게임 파일, 키, 펌웨어, 외부 NPU 모델과 Lossless.dll이 들어 있지 않습니다. 게임의 한국어 지원 여부는 보유한 버전에 따라 달라집니다.
 
-## 0.39 변경 사항
+## 0.40 변경 사항
 
-### 퀄컴 드라이버의 깊이 렌더링
+### 퀄컴 시스템 드라이버의 로딩 중 멈춤 대응
 
-0.38에서 앞선 계산 작업의 완료를 확인했습니다. 그다음 512×512 깊이 렌더링의 시작 직전까지 기록됐고 종료 표시는 남지 않았습니다. 0.34~0.38의 시스템 드라이버 충돌 로그 5개에서 마지막으로 생성된 그래픽 파이프라인은 모두 같은 셰이더 조합이었습니다. 이 조합이 충돌 원인인지, 앞에서 실패한 두 계산 셰이더의 영향이 있는지는 아직 확인 중입니다.
+Y700 4세대에서 0.39의 기본 변환과 대체 변환 모두 같은 512×512 깊이 렌더링 직전까지 GPU 기록이 남았습니다. 대체 변환은 켜졌지만 해당 구간에서 사용한 셰이더는 같았습니다(`changed=0`). 앞서 계산 파이프라인 두 개가 생성되지 않은 오류(`-13`)도 계속됐습니다. 멈춤의 원인과 0.40의 실기 효과는 아직 확인 중입니다.
 
-- **기본 변환**은 해당 셰이더 조합과 깊이 형식이 일치할 때 전용 Vulkan 렌더 패스와 파이프라인을 먼저 준비합니다. 준비에 실패하면 기존 동적 렌더링을 유지합니다. 기존 그리기 명령은 그대로 실행하도록 했습니다.
-- **대체 변환**은 동적 렌더링을 유지합니다. 드라이버가 전용 패스를 지원하지 않을 때에도 이 방식을 사용합니다. 깊이 검사를 나중에 하는 셰이더 버전이 이미 준비된 경우에만 그 버전을 선택합니다.
-- 문제 구간에서 그래픽 리소스를 다시 연결하고 선택한 경로와 빈 이미지 연결 수를 기록합니다. Turnip과 기본 540p → 1080p 설정은 유지합니다.
-- 앱 업데이트 중 GitHub의 요청 한도와 접근 거부를 구분해 안내합니다. URL과 파일 경로를 제외한 오류 분류를 로그에 남깁니다.
+- **기본 변환**은 기존 깊이 값을 불러오는 해당 구간에서 그리기 전에 깊이 버퍼의 한 픽셀을 읽습니다. 읽기 전후에 GPU 작업 순서를 맞추고 원래 깊이 값은 유지합니다.
+- **대체 변환**은 해당 셰이더 조합의 그래픽 파이프라인을 만들 때만 앱 캐시를 사용하지 않고 드라이버에 최적화를 끄도록 요청합니다. 오류 코드 `-13`과 함께 파이프라인이 생성되지 않았을 때만 기존 방식으로 한 번 다시 시도합니다.
+- 두 방식 모두 그리기 명령을 유지합니다. Turnip과 기본 540p → 1080p 설정은 그대로입니다.
 
-- **세부 조정 → 퀄컴 호환 모드**에서 **기본 변환**부터 시도하세요. 로딩 중 종료되면 **데이터 → Google Drive로 로그 전송**으로 기록을 남기고 대체 변환으로 비교하세요. 플레이할 때는 기존에 작동한 Turnip으로 돌아갈 수 있습니다.
+### 퀄컴 호환 모드와 셰이더 캐시
+
+- **세부 조정 → 퀄컴 호환 모드**에서 **기본 변환**부터 시도하세요. 로딩 중 종료되면 **데이터 → 로그 내보내기**로 첫 로그를 보관하세요. 다른 설정은 그대로 두고 **대체 변환**으로 다시 실행한 뒤 두 로그를 비교하세요. 플레이할 때는 기존에 작동한 Turnip으로 돌아갈 수 있습니다.
 - **셰이더 캐시**는 자동으로 저장합니다. 같은 드라이버와 설정에서는 기존 결과를 재사용하고 새로 발견한 파이프라인을 기록합니다. 백그라운드로 이동하거나 게임을 정상 종료할 때도 저장을 요청합니다. 강제 종료와 저장 장치 오류가 있으면 마지막 변경분이 유실될 수 있습니다.
 - Turnip 가속을 처음 켜면 같은 드라이버에서 이전에 사용한 파이프라인 목록을 읽어 미리 준비합니다. 컴파일된 캐시는 설정별로 구분합니다. 드라이버와 VRS 등 설정에 따라 다시 컴파일할 수 있습니다.
 - **세부 조정 → 셰이더 준비 대기**를 켜면 준비되지 않은 그리기 작업을 건너뛰지 않고 기다립니다. 처음 보는 장면에서 일시적으로 끊길 수 있습니다. 검게 표시되는 물체가 보이면 이 옵션을 사용해 보세요. 두 설정 모두 캐시는 저장합니다.
 
 ## 이전 버전에서 달라진 설정
 
+- 0.39의 기본 변환은 특정 깊이 렌더링 구간에서 전용 Vulkan 렌더 패스와 파이프라인을 먼저 준비합니다. 준비에 실패하면 기존 동적 렌더링을 사용합니다. 대체 변환은 동적 렌더링을 유지하고 깊이 검사를 나중에 하는 셰이더가 준비된 경우에만 해당 셰이더를 선택합니다.
+- 0.39부터 앱 업데이트 중 GitHub의 요청 한도와 접근 거부를 구분해 안내합니다. URL과 파일 경로를 제외한 오류 분류를 로그에 남깁니다.
 - 새 설치와 실행 설정 초기화의 기본은 **원작 540p**입니다. 3D 장면을 960 × 540으로 그리고 GSR2 NEXT로 1280 × 720까지 복원한 뒤 SGSR 1로 1920 × 1080에 맞춥니다. 독 모드의 입력과 출력 크기를 참고했습니다. 원작의 DLSS는 사용하지 않습니다. [원작 해상도 분석 요약](https://nintendoeverything.com/pragmata-frame-rate-resolution/)
 - 빌드 워터마크와 관련 메뉴를 없앴습니다. 버전과 진단 정보는 로그에 남습니다. 가로·세로 HUD의 폭과 높이를 약 25% 줄였습니다. **그래픽 → HUD 배치**에서 전환하세요.
 - 기존 558p 선택은 540p로 옮깁니다. 이전 균형 프리셋을 그대로 썼다면 그림자 해상도도 768에서 512로 바뀝니다. 다른 해상도와 직접 바꾼 세부 설정은 유지합니다.
@@ -30,7 +33,7 @@
 
 ## 업데이트하기
 
-**진행 중인 게임 준비를 마친 뒤** 0.33 이하에서는 기존 앱을 지우지 않고 0.39 APK를 직접 설치하세요. 0.34부터는 **시스템 → 업데이트 확인 → 다운로드 → 설치**로 진행하세요. 설치 권한을 요청하면 Android 설정에서 이 앱을 허용한 후 돌아와 설치를 다시 누르세요. 패키지와 저장 경로를 유지합니다. 기존 게임 파일은 이동하지 마세요.
+**진행 중인 게임 준비를 마친 뒤** 0.33 이하에서는 기존 앱을 지우지 않고 0.40 APK를 직접 설치하세요. 0.34부터는 **시스템 → 업데이트 확인 → 다운로드 → 설치**로 진행하세요. 설치 권한을 요청하면 Android 설정에서 이 앱을 허용한 후 돌아와 설치를 다시 누르세요. 패키지와 저장 경로를 유지합니다. 기존 게임 파일은 이동하지 마세요.
 
 - **그래픽**에서 프리셋, 해상도, 프레임 상한, 업스케일링, 성능 HUD, GPU 드라이버를 선택합니다.
 - **세부 조정**에서 그림자, 주변광 차폐, 원거리 디테일, VRS와 퀄컴 호환 모드를 선택합니다.
@@ -75,7 +78,7 @@
 - 게임 빌드와 크기 정보가 일치해야 적용됩니다. 16:10 고해상도 태블릿은 1920 × 1200 표면 안에 1920 × 1080 영상을 맞춥니다. 세로 모드나 작은 창에서는 창 크기에 맞춥니다.
 - 해상도, 3D 복원, 최종 필터, FPS와 세부 조정을 각각 바꿀 수 있습니다. **사용자 설정**은 여섯 조합과 다른 상태입니다. **세부 조정 → 엔진 기본값**은 그림자·음영·거리 값을 한 번에 다시 정합니다. VRS는 지원하는 드라이버와 해당 장면에서만 작동합니다.
 - **퀄컴 호환 모드**는 기본으로 켜져 있습니다. 시스템 퀄컴 드라이버에서 초기 컴파일 충돌을 줄이기 위해 백그라운드 파이프라인 생성, 미리 컴파일, 그래픽 파이프라인 라이브러리, 일부 버퍼 최적화를 제한합니다. 처음 보는 장면에서 끊길 수 있습니다. 시스템 드라이버를 선택한 동안 호환 모드는 VRS보다 우선합니다. 설치한 Turnip을 선택하면 해당 제한을 해제합니다.
-- **30 FPS는 목표입니다.** 0.39의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
+- **30 FPS는 목표입니다.** 0.40의 Y700 실기 성능, 기본 드라이버 안정성, 발열과 장시간 플레이는 미검증입니다. 같은 장소·전력 모드에서 드라이버를 고정해 비교하세요. 세부 조정으로 줄일 수 있는 부하보다 3D 픽셀 증가가 더 클 수 있습니다.
 - 로그의 `[PRG-HD] source request`는 요청, `[PRG-HD] evaluated`는 실제 3D 입력과 게임 화면 크기, `[PRG-HD] present`는 최종 표시 영역입니다. `[PRG-RE]`, `DLSS stand-in`과 함께 확인하세요.
 
 ## 프레임 생성과 720p 화질
@@ -99,7 +102,9 @@
 
 ## English
 
-On stock Qualcomm, use Standard first. The last visible GPU marker in the 0.38 report preceded a depth pass. For the matching shader pair, Standard preflights a compatible classic render pass and pipeline. Failure keeps dynamic rendering. Alternate retains dynamic rendering and selects the late-test shader twin if available. Both paths retain the draw. Turnip and the 540p profile are unchanged. The two compute pipeline failures and Y700 device loss remain under investigation. The updater distinguishes rate limits from denied access.
+On the Y700 with the stock Qualcomm driver, both 0.39 modes stopped reporting GPU progress just before the same 512×512 depth pass. Alternate kept the same fragment shader (`changed=0`). Two compute pipelines still failed to compile (`-13`). The cause of the hang and the effect of 0.40 on hardware remain unconfirmed.
+
+Try **Standard** first. Before the affected pass loads depth, it reads one depth texel with barriers on either side. If loading stalls, export the log and try **Alternate** with the same settings. For the matching graphics pipeline only, Alternate bypasses the app pipeline cache and asks the driver to disable optimization. Only an unknown error (`-13`) with no pipeline triggers one retry with the original settings. Both modes keep the draw. Turnip and the 540p profile are unchanged.
 
 An unofficial, Korean-first Android launcher and ARM64 Vulkan host for your own game files. Requires Android 13 or newer. This package (`dev.pragmata.zbes`) installs alongside the original. Use **조작·언어 → 런처 언어** to switch to English. Choose your file, prepare it locally, then launch. Quick launch is optional. Save before choosing Launcher or Quit from the side menu.
 
@@ -110,6 +115,6 @@ The default is Original 540p with a 960 × 540 scene, 1280 × 720 GSR2 NEXT reco
 
 The optional **Preset** offers Performance (540p), Original 540p (GSR2 NEXT), Quality (720p), Light (360p), 720p Lite and 720p GSR1 with a 1080p display target. The last two presets keep 720p 1:1 with a 384 shadow map and differ only in the final filter (bilinear vs SGSR 1). All cap original frames at 30. Fine-tune reconstruction, display filter, shadows, AO, LOD and VRS independently. Experimental stock Qualcomm compatibility limits speculative pipeline creation and may increase first-use stalls. Compare with an installed Turnip driver. The 30 FPS target and driver behavior require device validation.
 
-Finish preparation and install 0.39 manually if upgrading from 0.33 or earlier. Starting with 0.34, use **System → Check for updates** to download a newer stable APK and confirm installation in Android. The app checks file size, SHA-256, package, version and signing certificate. The former 558p option migrates to 540p. The watermark was removed and both HUD layouts were reduced by 25%. Use Graphics → HUD layout for horizontal and vertical views. Turnip acceleration and GPU profiling can be disabled in Detail. The stock Qualcomm compiler workaround and performance changes need validation on the device. The launcher caches promotional backgrounds from Xbox Wire on demand and falls back to local art offline. The shader ETA covers translation only.
+Finish preparation and install 0.40 manually if upgrading from 0.33 or earlier. Starting with 0.34, use **System → Check for updates** to download a newer stable APK and confirm installation in Android. The app checks file size, SHA-256, package, version and signing certificate. The former 558p option migrates to 540p. The watermark was removed and both HUD layouts were reduced by 25%. Use Graphics → HUD layout for horizontal and vertical views. Turnip acceleration and GPU profiling can be disabled in Detail. The stock Qualcomm compiler workaround and performance changes need validation on the device. The launcher caches promotional backgrounds from Xbox Wire on demand and falls back to local art offline. The shader ETA covers translation only.
 
 Use **Data → Send log to Google Drive**. In Android’s file picker, choose a private Drive folder and save `PRAGMATA_latest.txt`. Subsequent manual sends overwrite that document when a persistent grant is available. Logs may include device details and paths. Check cloud sync in Drive. Use **Export log** for a separate copy.

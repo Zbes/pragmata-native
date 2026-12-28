@@ -1,0 +1,54 @@
+{
+  "dm/gfx/vk_android/vka.h": [
+    [
+      "CR_512_BEGIN, CR_512_END };",
+      "CR_512_BEGIN, CR_512_END, CR_DEPTH_READ, CR_DEPTH_READY };"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_exec.c": [
+    [
+      "\"after 512x512 pass before copies\"};",
+      "\"after 512x512 pass before copies\",\n        \"before depth texel read for pass\", \"after depth texel read for pass\"};"
+    ],
+    [
+      "c->kind == CR_512_END) snprintf(k,",
+      "c->kind == CR_512_END || c->kind == CR_DEPTH_READ || c->kind == CR_DEPTH_READY) snprintf(k,"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_draw.c": [
+    [
+      "static int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, vka_dstate *d, vka_store_none_plan store_none, vka_fscover_pre *fsc, int vp_unbound) {",
+      "// The two 0.39 traces both stopped before a D24S8 LOAD pass. Order a\n// read from the actual depth view, not level/layer zero of a previous image.\n// Scratch is GPU-only for this operation. No CPU wait or depth writeback.\nstatic int prg_depth_read(VkCommandBuffer cb, const vka_img *im, uint32_t mip,\n                          uint32_t layer, uint32_t count, uint64_t pass) {\n    if (!cb || !im || !im->img || im->samples != 1 || count != 1 ||\n        im->f.vk != VK_FORMAT_D24_UNORM_S8_UINT ||\n        !(im->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) ||\n        !(im->usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) ||\n        mip >= im->levels || layer >= im->layers) return 0;\n    vka_span tmp;\n    if (!vka_scratch(16, 16, &tmp)) return 0;\n    VkBufferImageCopy region = {\n        .bufferOffset = tmp.off,\n        .imageSubresource = { VK_IMAGE_ASPECT_DEPTH_BIT, mip, layer, 1 },\n        .imageExtent = { 1, 1, 1 }\n    };\n    vka_crumb(cb, CR_DEPTH_READ, pass);\n    vka_barrier(cb);\n    vk.vkCmdCopyImageToBuffer(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, tmp.buf, 1, &region);\n    vka_barrier(cb);\n    vka_crumb(cb, CR_DEPTH_READY, pass);\n    return 1;\n}\n\nstatic int rp_begin(const p_set_rt *rt, int has_rt, const p_scissor *sc, int has_sc, vka_dstate *d, vka_store_none_plan store_none, vka_fscover_pre *fsc, int vp_unbound) {"
+    ],
+    [
+      "    VkRenderingAttachmentInfo *dp = NULL, *sp = NULL;",
+      "    uint32_t prg_depth_layer = 0;\n    VkRenderingAttachmentInfo *dp = NULL, *sp = NULL;"
+    ],
+    [
+      "s_im[8] = im; s_lv[8] = lv; s_nl[8] = nl;",
+      "s_im[8] = im; s_lv[8] = lv; s_nl[8] = nl;\n                prg_depth_layer = l0;"
+    ],
+    [
+      "    prg_before_pass(g_cb, R.area.extent.width, R.area.extent.height, vka_n_rp + 1);",
+      "    // The manual whole-runtime LRZ probe does its own copies. Leave that\n    // experiment alone, and never read a pending clear or an unused view.\n    if (prg_match && !prg_alt && R.prg_depth == PRG_CLASSIC && dp &&\n        dp->loadOp == VK_ATTACHMENT_LOAD_OP_LOAD && !nlate &&\n        dp->imageLayout == VK_IMAGE_LAYOUT_GENERAL && !VKA_ENV(\"DM_VK_LRZ_TOUCH\", 0)) {\n        int copied = prg_depth_read(g_cb, s_im[8], s_lv[8], prg_depth_layer, s_nl[8], vka_n_rp + 1);\n        static unsigned sync_logs;\n        if (sync_logs < 12) {\n            ++sync_logs;\n            VLOG(\"PRG QCOM depth sync pass=%llu mip=%u layer=%u count=%u copied=%d\",\n                 (unsigned long long)(vka_n_rp + 1), s_lv[8], prg_depth_layer, s_nl[8], copied);\n        }\n    }\n    prg_before_pass(g_cb, R.area.extent.width, R.area.extent.height, vka_n_rp + 1);"
+    ],
+    [
+      "    if (prg_track_pass && !prg_seen_draws++) {",
+      "    if (R.prg_depth && !mesh && sh[0] && sh[1] && prg_depth_pair(sh[0]->key, sh[1]->key)) {\n        static unsigned draw_logs;\n        if (draw_logs < 12 && (dw || di)) {\n            ++draw_logs;\n            VLOG(\"PRG QCOM depth draw pass=%llu indexed=%d indirect=%d count=%d instances=%d test=%u write=%u op=%u stencil=%u alpha=%u shaderWrite=%d\",\n                 (unsigned long long)vka_n_rp, !!di, !!ind, (int)(dw ? dw->count : di->count),\n                 (int)(dw ? dw->instances : di->instances), (unsigned)DY.dt, (unsigned)DY.dw,\n                 (unsigned)DY.dc, (unsigned)DY.stt, (unsigned)k.alpha_func, !!R.swrite);\n        }\n    }\n    if (prg_track_pass && !prg_seen_draws++) {"
+    ]
+  ],
+  "dm/gfx/vk_android/vka_pso.c": [
+    [
+      "    vka_shader *sh[VKA_NSTAGE];\n} pstate;",
+      "    vka_shader *sh[VKA_NSTAGE];\n    int prg_alt_unopt;   // private build state, not a persisted pipeline key\n} pstate;"
+    ],
+    [
+      "                VLOG(\"PRG QCOM depth late twin changed=%d\", mod != normal);",
+      "                VLOG(\"PRG QCOM depth late twin changed=%d\", mod != normal);\n                // PRG_LATE is also a capability fallback for Standard. Only\n                // explicitly selected Alternate requests different codegen.\n                const char *alt = getenv(\"DM_PRG_QCOM_ALT\");\n                P->prg_alt_unopt = alt && !strcmp(alt, \"1\") && !V.gpl &&\n                    V.driver_id == VK_DRIVER_ID_QUALCOMM_PROPRIETARY && V.props.vendorID == 0x5143u &&\n                    !sh[2] && !sh[3] && !sh[4] && !sh[6] && !k->ncolor &&\n                    k->dfmt == VK_FORMAT_D24_UNORM_S8_UINT && k->samples == 1;"
+    ],
+    [
+      "    VkResult r = vk.vkCreateGraphicsPipelines(V.dev, g_pc, 1, &P->ci, NULL, &p);\n    P->ci.flags = flags0;",
+      "    VkResult r;\n    if (!how && P->prg_alt_unopt) {\n        // Keep flags, extension chains and feedback intact. Do not reuse a\n        // driver binary from the app cache for the alternative compile.\n        VkGraphicsPipelineCreateInfo trial = P->ci;\n        trial.flags |= VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT;\n        r = vk.vkCreateGraphicsPipelines(V.dev, VK_NULL_HANDLE, 1, &trial, NULL, &p);\n        const int fallback = r == VK_ERROR_UNKNOWN && !p;\n        VLOG(\"PRG QCOM depth compiler noCache=1 disableOpt=1 result=%d fallback=%d\", (int)r, fallback);\n        if (fallback) {\n            memset(&fb_all, 0, sizeof fb_all);\n            memset(fb_st, 0, sizeof fb_st);\n            r = vk.vkCreateGraphicsPipelines(V.dev, g_pc, 1, &P->ci, NULL, &p);\n            VLOG(\"PRG QCOM depth compiler fallback result=%d\", (int)r);\n        }\n    } else {\n        r = vk.vkCreateGraphicsPipelines(V.dev, g_pc, 1, &P->ci, NULL, &p);\n    }\n    P->ci.flags = flags0;"
+    ]
+  ]
+}
